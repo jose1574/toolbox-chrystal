@@ -75,6 +75,35 @@
             color: var(--bs-warning-text-emphasis) !important;
         }
 
+        .sidebar-subitem--featured {
+            border: 1px solid rgba(var(--bs-primary-rgb), 0.32);
+            background: linear-gradient(135deg, rgba(var(--bs-primary-rgb), 0.10), rgba(var(--bs-success-rgb), 0.08));
+            box-shadow: inset 0 0 0 1px rgba(var(--bs-primary-rgb), 0.06), 0 0.25rem 0.75rem rgba(13, 110, 253, 0.08);
+            border-radius: 0.7rem;
+        }
+
+        .sidebar-subitem--featured:hover,
+        .sidebar-subitem--featured:focus-visible {
+            background: linear-gradient(135deg, rgba(var(--bs-primary-rgb), 0.16), rgba(var(--bs-success-rgb), 0.12)) !important;
+            transform: translateY(-1px);
+            box-shadow: inset 0 0 0 1px rgba(var(--bs-primary-rgb), 0.18), 0 0.4rem 0.9rem rgba(13, 110, 253, 0.12);
+        }
+
+        .sidebar-subitem--featured .sidebar-mini-icon {
+            color: var(--bs-primary) !important;
+        }
+
+        .sidebar-subitem--featured .sidebar-option-badge {
+            font-size: 0.66rem;
+            letter-spacing: 0.04em;
+            padding: 0.28rem 0.55rem;
+            border-radius: 999px;
+            border: 1px solid rgba(var(--bs-primary-rgb), 0.25);
+            background: rgba(var(--bs-primary-rgb), 0.12);
+            color: var(--bs-primary-text-emphasis, var(--bs-primary));
+            font-weight: 600;
+        }
+
         .sidebar-arrow {
             transition: transform .22s ease;
         }
@@ -378,15 +407,25 @@
                         <li>
                             <a href="{{ url_for('sales.point_of_sale') }}" class="sidebar-subitem d-flex align-items-center gap-2" role="menuitem">
                                 <svg class="sidebar-mini-icon flex-shrink-0 text-success" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-                                    <path fill-rule="evenodd" d="M3 3a2 2 0 00-2 2v10a2 2 0 002 2h14a2 2 0 002-2V5a2 2 0 00-2-2H3zm2 3a1 1 0 011-1h8a1 1 0 110 2H6a1 1 0 01-1-1zm0 4a1 1 0 011-1h3a1 1 0 110 2H6a1 1 0 01-1-1zm8 0a1 1 0 011-1h1a1 1 0 110 2h-1a1 1 0 01-1-1z" clip-rule="evenodd"></path>
+                                    <path d="M3 4.75A1.75 1.75 0 014.75 3h7.5A1.75 1.75 0 0114 4.75v.5h1.25A1.75 1.75 0 0117 7v7.25A1.75 1.75 0 0115.25 16h-10.5A1.75 1.75 0 013 14.25V7a1.75 1.75 0 011.75-1.75H6v-.5zm2.25 0v.5h6.5v-.5a.75.75 0 00-.75-.75h-5a.75.75 0 00-.75.75zm-1.5 4.5h9.5v6.5h-9.5v-6.5zm3.5 1.25a.75.75 0 000 1.5h2.5a.75.75 0 000-1.5h-2.5z"></path>
                                 </svg>
                                 <span>Punto de venta</span>
                             </a>
                         </li>
                         <li>
+                            <a href="#" class="sidebar-subitem sidebar-subitem--featured d-flex align-items-center justify-content-between gap-2" role="menuitem">
+                                <span class="d-flex align-items-center gap-2">
+                                    <svg class="sidebar-mini-icon flex-shrink-0 text-primary" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                        <path fill-rule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm0 2h12v10H4V5zm2 2a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm0 3a1 1 0 011-1h3a1 1 0 110 2H7a1 1 0 01-1-1zm0 3a1 1 0 011-1h5a1 1 0 110 2H7a1 1 0 01-1-1z" clip-rule="evenodd"></path>
+                                    </svg>
+                                    <span>Presupuestos</span>
+                                </span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="{{ url_for('sales.invoice_dispatch') }}" class="sidebar-subitem d-flex align-items-center gap-2" role="menuitem">
                                 <svg class="sidebar-mini-icon flex-shrink-0 text-primary" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-                                    <path fill-rule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm3 4a1 1 0 000 2h6a1 1 0 100-2H7zm0 4a1 1 0 000 2h4a1 1 0 100-2H7z" clip-rule="evenodd"></path>
+                                    <path d="M3 6.75A1.75 1.75 0 014.75 5h10.5A1.75 1.75 0 0117 6.75v6.5A1.75 1.75 0 0115.25 15h-10.5A1.75 1.75 0 013 13.25v-6.5zm2.5 1.5a.75.75 0 000 1.5h8a.75.75 0 000-1.5h-8zm0 3a.75.75 0 000 1.5h5.5a.75.75 0 000-1.5H5.5zM8 2.75A1.75 1.75 0 019.75 1h.5A1.75 1.75 0 0112 2.75V3h-4v-.25z"></path>
                                 </svg>
                                 <span>Despacho de facturas</span>
                             </a>
@@ -394,7 +433,7 @@
                         <li>
                             <a href="{{ url_for('sales.pending_invoices') }}" class="sidebar-subitem d-flex align-items-center gap-2" role="menuitem">
                                 <svg class="sidebar-mini-icon flex-shrink-0 text-warning" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-                                    <path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm2 6a1 1 0 000 2h4a1 1 0 100-2H8z" clip-rule="evenodd"></path>
+                                    <path fill-rule="evenodd" d="M5 2a1 1 0 00-1 1v1H3.5A1.5 1.5 0 002 5.5v11A1.5 1.5 0 003.5 18h13a1.5 1.5 0 001.5-1.5v-11A1.5 1.5 0 0016.5 4H15V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm1 5a1 1 0 000 2h8a1 1 0 100-2H6zm0 4a1 1 0 000 2h5a1 1 0 100-2H6z" clip-rule="evenodd"></path>
                                 </svg>
                                 <span>Facturas por despachar</span>
                             </a>

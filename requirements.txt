@@ -33,7 +33,7 @@ pipreqs==0.4.13
 platformdirs==4.5.1
 prompt_toolkit==3.0.52
 psutil==7.2.1
-psycopg2-binary==2.9.11
+psycopg2-binary==2.9.13
 pure_eval==0.2.3
 Pygments==2.19.2
 python-dateutil==2.9.0.post0
