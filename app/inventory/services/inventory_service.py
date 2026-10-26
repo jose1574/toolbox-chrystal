@@ -1227,39 +1227,28 @@ def register_flow_step1(operation_correlative, user_code):
 
 
 def register_flow_step2(operation_correlative, user_code):
-  conn = None
-  cursor = None
-  try:
-    conn = db.engine.raw_connection()
-    cursor = conn.cursor()
-    sql = """
+  result = db.session.execute(
+    text(
+      """
       UPDATE toolbox.inventory_operation_flow
-         SET current_status = %s,
-           checking_user = %s,
+         SET current_status = :checked_status,
+           checking_user = :user_code,
            checked_at = CURRENT_TIMESTAMP
-       WHERE operation_correlative = %s
-         AND current_status = %s
-    """
-    data = (
-      FLOW_RECOLLECTION_CHECKED,
-      user_code,
-      operation_correlative,
-      FLOW_RECOLLECTION_ISSUED,
-    )
-    cursor.execute(sql, data)
-    if cursor.rowcount != 1:
-      raise ValueError("La orden no esta en estado de recoleccion emitida.")
-    conn.commit()
-    return True
-  except Exception:
-    if conn:
-      conn.rollback()
-    raise
-  finally:
-    if cursor:
-      cursor.close()
-    if conn:
-      conn.close()
+       WHERE operation_correlative = :operation_correlative
+         AND current_status = :issued_status
+      """
+    ),
+    {
+      "checked_status": FLOW_RECOLLECTION_CHECKED,
+      "user_code": user_code,
+      "operation_correlative": operation_correlative,
+      "issued_status": FLOW_RECOLLECTION_ISSUED,
+    },
+  )
+  if result.rowcount != 1:
+    raise ValueError("La orden no esta en estado de recoleccion emitida.")
+  db.session.flush()
+  return True
 
 
 def register_flow_step3(operation_correlative, user_code):

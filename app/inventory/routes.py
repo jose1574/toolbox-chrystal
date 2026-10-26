@@ -2182,12 +2182,11 @@ def save_order_check():
         inventory_service.register_flow_step2(order_id, current_user.code)
         inventory_service.lock_packages_for_operation(order_id)
         inventory_service.clear_user_checking_progress(order_id, current_user.code)
+        inventory_service.commit_session()
     except Exception as exc:
         inventory_service.rollback_session()
         flash(f"No se pudo registrar el chequeo de recolección: {exc}", "error")
         return redirect(url_for("inventory.check_order"))
-
-    inventory_service.commit_session()
 
     flash("Orden de recolección chequeada correctamente.", "success")
 
