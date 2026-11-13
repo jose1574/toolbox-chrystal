@@ -32,109 +32,184 @@
     box-shadow: var(--inventory-panel-card-shadow);
     transform: translateY(-2px);
   }
+
+  .inventory-panel-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: .6rem;
+    background-color: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    flex-shrink: 0;
+  }
+
+  .inventory-panel-icon svg { width: 1.1rem; height: 1.1rem; }
+
+  .inventory-section-title {
+    font-size: .8rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+
+  .inventory-module-item.is-hidden,
+  .inventory-section.is-hidden { display: none; }
+
+  .inventory-panel-card .card-title { font-size: .98rem; }
+  .inventory-panel-card .card-text { font-size: .85rem; }
 </style>
 
+{# ===== Iconos SVG reutilizables ===== #}
+{% set icon_order = "M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 7a1 1 0 011-1h2a1 1 0 110 2H8v1a1 1 0 11-2 0V9zm6 0a1 1 0 100 2h1v1a1 1 0 102 0V9a1 1 0 00-1-1h-2z" %}
+{% set icon_transfer = "M3 10a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm10.293-5.293a1 1 0 011.414 0l3 3a1 1 0 010 1.414l-3 3a1 1 0 01-1.414-1.414L14.586 11H7a1 1 0 110-2h7.586l-1.293-1.293a1 1 0 010-1.414z" %}
+{% set icon_check = "M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" %}
+{% set icon_list = "M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" %}
+{% set icon_gear = "M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.53 1.53 0 01-2.28.94c-1.35-.83-2.9.74-2.07 2.1.14.25.29.5.45.74.16.24.31.48.45.73.28.5.02 1.17-.58 1.45-.15.07-.3.15-.45.23-1.35.83-.74 2.9.87 2.9 1.56 0 1.56 2.6 0 2.98-.94.38-1.56.07-2.07-.94-.14-.25-.29-.5-.45-.74a4.3 4.3 0 00-.45-.73c-.28-.5-.02-1.17.58-1.45.15-.08.3-.16.45-.24 1.35-.83.74-2.9-.87-2.9zM10 13a3 3 0 100-6 3 3 0 000 6z" %}
+{% set icon_tag = "M4 6a2 2 0 012-2h8a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm4 2h4v2H8V8zm0 3h4v2H8v-2z" %}
+{% set icon_pin = "M5.05 3.636a7 7 0 119.9 9.9L10 18.485l-4.95-4.95a7 7 0 010-9.9zM10 9a2 2 0 100-4 2 2 0 000 4z" %}
+{% set icon_doc = "M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V7l-5-5H6zm5 1.5L14.5 7H11V3.5z" %}
+{% set icon_quiz = "M10 18a8 8 0 100-16 8 8 0 000 16zm0-14a1 1 0 011 1v.5a3.5 3.5 0 11-2 0V5a1 1 0 011-1zm0 5a1 1 0 011 1v4a1 1 0 11-2 0v-4a1 1 0 011-1z" %}
+
+{# ===== Secciones del panel ===== #}
+{% set sections = [
+  {
+    "title": "Órdenes de recolección",
+    "modules": [
+      {"title": "Orden de recolección", "desc": "Selecciona depósitos y productos para generar una orden de traslado en espera.", "url": url_for('inventory.auto_order_collection'), "color": "info", "icon": icon_order},
+      {"title": "Orden manual de recolección", "desc": "Agrega productos uno por uno y define cantidades antes de generar la orden.", "url": url_for('inventory.manual_order_collection'), "color": "primary", "icon": icon_order},
+      {"title": "Chequeo de orden de recolección", "desc": "Escanea productos, concilia cantidades y valida la orden de recolección.", "url": url_for('inventory.check_order'), "color": "success", "icon": icon_check},
+      {"title": "Bultos por orden", "desc": "Consulta el listado de bultos chequeados de una operación de traslado por correlativo.", "url": url_for('inventory.checked_order_packages'), "color": "secondary", "icon": icon_list}
+    ]
+  },
+  {
+    "title": "Traslados",
+    "modules": [
+      {"title": "Inicio de traslado", "desc": "Confirma la carga y registra el responsable que retira la mercancía.", "url": url_for('inventory.start_transfer_operation'), "color": "secondary", "icon": icon_transfer},
+      {"title": "Recepción de traslado", "desc": "Herramienta para contar físicamente productos de traslados.", "url": url_for('inventory.check_transfer_operation'), "color": "success", "icon": icon_check},
+      {"title": "Guía de traslados", "desc": "Aprende el procedimiento completo de traslado y exporta la guía a PDF.", "url": url_for('inventory.transfer_guide'), "color": "dark", "icon": icon_doc}
+    ]
+  },
+  {
+    "title": "Conteo de productos",
+    "modules": [
+      {"title": "Contador de productos (nuevo)", "desc": "Períodos de conteo, órdenes, conflictos, reportes y cierre de inventario.", "url": url_for('product_counter.panel'), "color": "primary", "icon": icon_order, "badge": "Nuevo", "highlight": true},
+      {"title": "Contador de productos (clásico)", "desc": "Conteo tradicional por depósito con reporte en PDF.", "url": url_for('inventory.product_counter'), "color": "success", "icon": icon_order}
+    ]
+  },
+  {
+    "title": "Catálogo y parámetros",
+    "modules": [
+      {"title": "Listado de productos", "desc": "Consulta el catálogo completo con precios, impuestos y unidades.", "url": url_for('inventory.listado_productos'), "color": "info", "icon": icon_list},
+      {"title": "Parámetros de productos", "desc": "Edita existencias mínima y máxima y otros parámetros por depósito.", "url": url_for('inventory.product_params'), "color": "warning", "icon": icon_gear},
+      {"title": "Ubicación de productos", "desc": "Asigna y actualiza ubicaciones por depósito para agilizar la recolección.", "url": url_for('inventory.products_locations'), "color": "danger", "icon": icon_pin},
+      {"title": "Examen de recolección", "desc": "Pon a prueba el procedimiento de recolección con preguntas de práctica.", "url": url_for('inventory.collection_practice_exam'), "color": "info", "icon": icon_quiz}
+    ]
+  }
+] %}
+
 <div class="container-fluid py-4 px-3 px-lg-4">
-  <section>
+  {# ===== Encabezado ===== #}
+  <section class="mb-3">
     <div class="card border border-secondary-subtle shadow-sm inventory-panel-hero">
       <div class="card-body p-4 p-lg-5">
-        <span class="badge text-bg-success-subtle text-success-emphasis border border-success-subtle mb-3">Inventario</span>
-        <h2 class="h3 fw-semibold text-body">Operaciones de inventarios</h2>
-        <p class="text-body-secondary mb-0" style="max-width: 58rem;">Accede a los flujos operativos de ordenes, traslados, conteos y parametros de inventario.</p>
-
-        <div class="row g-3 mt-3">
-          <div class="col-12 col-md-6 col-xl-3">
-            <div class="card h-100 border-info-subtle bg-info-subtle inventory-panel-card">
-              <div class="card-body d-flex flex-column">
-                <h5 class="card-title">Orden de recolección</h5>
-                <p class="card-text text-body-secondary flex-grow-1">Selecciona depósitos y productos para generar una orden de traslado en espera.</p>
-                <a href="{{ url_for('inventory.auto_order_collection') }}" class="btn btn-primary btn-sm align-self-start">Abrir</a>
-              </div>
-            </div>
+        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-start gap-3">
+          <div class="flex-grow-1" style="min-width:0;">
+            <span class="badge text-bg-success-subtle text-success-emphasis border border-success-subtle mb-3">Inventario</span>
+            <h2 class="h3 fw-semibold text-body mb-1">Operaciones de inventario</h2>
+            <p class="text-body-secondary mb-0" style="max-width: 58rem;">
+              Accede a los flujos operativos de órdenes, traslados, conteos y
+              parámetros de inventario. Usa el buscador para encontrar un módulo rápido.
+            </p>
           </div>
-
-          <div class="col-12 col-md-6 col-xl-3">
-            <div class="card h-100 border-primary-subtle bg-primary-subtle inventory-panel-card">
-              <div class="card-body d-flex flex-column">
-                <h5 class="card-title">Chequeo de orden de recolección</h5>
-                <p class="card-text text-body-secondary flex-grow-1">Escanea productos, concilia cantidades y valida la orden de recolección.</p>
-                <a href="{{ url_for('inventory.check_order') }}" class="btn btn-primary btn-sm align-self-start">Abrir</a>
-              </div>
+          <div style="min-width: min(100%, 19rem);">
+            <label class="visually-hidden" for="inv-module-search">Buscar módulo</label>
+            <div class="input-group">
+              <input type="search" class="form-control" id="inv-module-search"
+                     placeholder="Buscar módulo..." autocomplete="off">
+              <button class="btn btn-outline-secondary" type="button"
+                      id="inv-search-clear" aria-label="Limpiar búsqueda">&times;</button>
             </div>
-          </div>
-
-          <div class="col-12 col-md-6 col-xl-3">
-            <div class="card h-100 border-secondary-subtle bg-body-tertiary inventory-panel-card">
-              <div class="card-body d-flex flex-column">
-                <h5 class="card-title">Inicio de traslado</h5>
-                <p class="card-text text-body-secondary flex-grow-1">Confirma la carga y registra el responsable que retira la mercancía.</p>
-                <a href="{{ url_for('inventory.start_transfer_operation') }}" class="btn btn-primary btn-sm align-self-start">Abrir</a>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-12 col-md-6 col-xl-3">
-            <div class="card h-100 border-success-subtle bg-success-subtle inventory-panel-card">
-              <div class="card-body d-flex flex-column">
-                <h5 class="card-title">Recepción de traslado</h5>
-                <p class="card-text text-body-secondary flex-grow-1">Herramienta para contar físicamente productos de traslados.</p>
-                <a href="{{ url_for('inventory.check_transfer_operation') }}" class="btn btn-primary btn-sm align-self-start">Abrir</a>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-12 col-md-6 col-xl-3">
-            <div class="card h-100 border-info-subtle bg-info-subtle inventory-panel-card">
-              <div class="card-body d-flex flex-column">
-                <h5 class="card-title">Orden manual de recolección</h5>
-                <p class="card-text text-body-secondary flex-grow-1">Agrega productos uno por uno y define cantidades antes de generar la orden.</p>
-                <a href="{{ url_for('inventory.manual_order_collection') }}" class="btn btn-primary btn-sm align-self-start">Abrir</a>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-12 col-md-6 col-xl-3">
-            <div class="card h-100 border-warning-subtle bg-warning-subtle inventory-panel-card">
-              <div class="card-body d-flex flex-column">
-                <h5 class="card-title">Parámetros de Productos</h5>
-                <p class="card-text text-body-secondary flex-grow-1">Edita existencias mínima y máxima y otros parámetros por depósito.</p>
-                <a href="{{ url_for('inventory.product_params') }}" class="btn btn-primary btn-sm align-self-start">Abrir</a>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-12 col-md-6 col-xl-3">
-            <div class="card h-100 border-danger-subtle bg-danger-subtle inventory-panel-card">
-              <div class="card-body d-flex flex-column">
-                <h5 class="card-title">Ubicación de Productos</h5>
-                <p class="card-text text-body-secondary flex-grow-1">Asigna y actualiza ubicaciones por depósito para agilizar la recolección.</p>
-                <a href="{{ url_for('inventory.products_locations') }}" class="btn btn-primary btn-sm align-self-start">Abrir</a>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-12 col-md-6 col-xl-3">
-            <div class="card h-100 border-danger-subtle bg-danger-subtle inventory-panel-card">
-              <div class="card-body d-flex flex-column">
-                <h5 class="card-title">Contador de Productos</h5>
-                <p class="card-text text-body-secondary flex-grow-1">Visualiza y gestiona el conteo de productos en cada depósito.</p>
-                <a href="{{ url_for('inventory.product_counter') }}" class="btn btn-primary btn-sm align-self-start">Abrir</a>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-12 col-md-6 col-xl-3">
-            <div class="card h-100 border-dark-subtle bg-light-subtle inventory-panel-card">
-              <div class="card-body d-flex flex-column">
-                <h5 class="card-title">Guía de Traslados</h5>
-                <p class="card-text text-body-secondary flex-grow-1">Aprende el procedimiento completo de traslado y exporta la guía a PDF.</p>
-                <a href="{{ url_for('inventory.transfer_guide') }}" class="btn btn-primary btn-sm align-self-start">Abrir</a>
-              </div>
-            </div>
+            <div class="small text-body-secondary mt-1" id="inv-search-status" role="status"></div>
           </div>
         </div>
       </div>
     </div>
   </section>
+
+  {# ===== Módulos agrupados ===== #}
+  {% for section in sections %}
+    <section class="mb-4 inventory-section" data-section="{{ section.title }}">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <h3 class="inventory-section-title text-body-secondary mb-0">{{ section.title }}</h3>
+        <span class="badge text-bg-light border">{{ section.modules|length }}</span>
+        <div class="flex-grow-1" style="height:1px; background-color: var(--bs-border-color);"></div>
+      </div>
+      <div class="row g-3">
+        {% for item in section.modules %}
+          <div class="col-12 col-md-6 col-xl-3 inventory-module-item"
+               data-search="{{ (item.title ~ ' ' ~ item.desc)|lower }}">
+            <div class="card h-100 border-{{ item.color }}-subtle bg-{{ item.color }}-subtle inventory-panel-card {% if item.highlight %}border-2{% endif %}">
+              <div class="card-body d-flex flex-column">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                  <span class="inventory-panel-icon text-{{ item.color }}">
+                    <svg aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                      <path fill-rule="evenodd" d="{{ item.icon }}" clip-rule="evenodd"></path>
+                    </svg>
+                  </span>
+                  <h5 class="card-title mb-0 flex-grow-1" style="min-width:0;">{{ item.title }}</h5>
+                  {% if item.badge %}
+                    <span class="badge text-bg-success flex-shrink-0">{{ item.badge }}</span>
+                  {% endif %}
+                </div>
+                <p class="card-text text-body-secondary flex-grow-1">{{ item.desc }}</p>
+                <a href="{{ item.url }}" class="btn btn-{{ item.color if item.color not in ['secondary', 'dark'] else 'outline-primary' }} btn-sm align-self-start">Abrir</a>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endfor %}
+
+  <div class="alert alert-light border small text-body-secondary d-none" id="inv-empty" role="status">
+    No hay módulos que coincidan con la búsqueda.
+  </div>
 </div>
+
+<script>
+(() => {
+  const input = document.getElementById("inv-module-search");
+  const clear = document.getElementById("inv-search-clear");
+  const status = document.getElementById("inv-search-status");
+  const empty = document.getElementById("inv-empty");
+  if (!input) return;
+
+  const items = [...document.querySelectorAll(".inventory-module-item")];
+  const sections = [...document.querySelectorAll(".inventory-section")];
+  const total = items.length;
+
+  const apply = () => {
+    const term = (input.value || "").trim().toLowerCase();
+    let visible = 0;
+    items.forEach((item) => {
+      const match = term === "" || (item.dataset.search || "").includes(term);
+      item.classList.toggle("is-hidden", !match);
+      if (match) visible++;
+    });
+    sections.forEach((section) => {
+      const any = [...section.querySelectorAll(".inventory-module-item")]
+        .some((i) => !i.classList.contains("is-hidden"));
+      section.classList.toggle("is-hidden", !any);
+    });
+    empty.classList.toggle("d-none", visible > 0);
+    status.textContent = term === "" ? `${total} módulos disponibles` : `${visible} de ${total} módulos`;
+  };
+
+  input.addEventListener("input", apply);
+  clear?.addEventListener("click", () => { input.value = ""; apply(); input.focus(); });
+  apply();
+})();
+</script>
 {% endblock %}

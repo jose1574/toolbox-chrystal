@@ -254,6 +254,14 @@
                             </a>
                         </li>
                         <li>
+                            <a href="{{ url_for('product_counter.panel') }}" class="sidebar-subitem d-flex align-items-center gap-2" role="menuitem">
+                                <svg class="sidebar-mini-icon flex-shrink-0 text-primary" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                    <path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 7a1 1 0 011-1h2a1 1 0 110 2H8v1a1 1 0 11-2 0V9zm6 0a1 1 0 100 2h1v1a1 1 0 102 0V9a1 1 0 00-1-1h-2z" clip-rule="evenodd"></path>
+                                </svg>
+                                <span>Contador de productos (nuevo)</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="{{ url_for('inventory.transfer_guide') }}" class="sidebar-subitem d-flex align-items-center gap-2" role="menuitem">
                                 <svg class="sidebar-mini-icon flex-shrink-0 text-dark" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
                                     <path fill-rule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V7.414A2 2 0 0017.414 6L14 2.586A2 2 0 0012.586 2H4zm8 1.5V7a1 1 0 001 1h2.5V16a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1h8zm-6 5a1 1 0 000 2h8a1 1 0 100-2H6zm0 3a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd"></path>
@@ -416,7 +424,9 @@
     </nav>
 
     <main id="app-content">
+        {% block page_header %}{% endblock %}
         {% block content %}{% endblock %}
+        {% block page_footer %}{% endblock %}
     </main>
     </div>
 
