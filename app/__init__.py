@@ -109,6 +109,16 @@ def ensure_toolbox_schema_columns(inspector):
             "update_at": "ALTER TABLE toolbox.shopping_products_params ADD COLUMN update_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP",
         }
 
+    if "product_counter_reports" in table_names:
+        table_columns_sql["product_counter_reports"] = {
+            "store_code": "ALTER TABLE toolbox.product_counter_reports ADD COLUMN store_code VARCHAR(50)",
+        }
+
+    if "product_counter_orders" in table_names:
+        table_columns_sql["product_counter_orders"] = {
+            "store_code": "ALTER TABLE toolbox.product_counter_orders ADD COLUMN store_code VARCHAR(50)",
+        }
+
     if "provider_registrations" in table_names:
         table_columns_sql["provider_registrations"] = {
             "username": "ALTER TABLE toolbox.provider_registrations ADD COLUMN username VARCHAR(100) NOT NULL DEFAULT ''",
@@ -278,6 +288,7 @@ def create_app():
     from app.reports import reports_bp
     from app.document_manager import document_manager_bp
     from app.products_label import label_bp
+    from app.product_counter import product_counter_bp
 
     app.register_blueprint(main_bp, url_prefix='/')
     app.register_blueprint(auth_bp, url_prefix='/auth')
@@ -289,6 +300,7 @@ def create_app():
     app.register_blueprint(reports_bp, url_prefix='/reports')
     app.register_blueprint(document_manager_bp, url_prefix='/documents')
     app.register_blueprint(label_bp, url_prefix='/etiquetas')
+    app.register_blueprint(product_counter_bp)
 
     return app
 

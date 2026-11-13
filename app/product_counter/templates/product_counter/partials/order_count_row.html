@@ -1,0 +1,91 @@
+{# Fila de producto para el conteo de una orden (HTMX).
+   Requiere: row (dict del servicio get_order_rows) #}
+<tr id="{{ row.row_id }}">
+  <td class="text-nowrap">
+    <span class="fw-semibold">{{ row.product.code }}</span>
+  </td>
+  <td>
+    {{ row.product.description }}
+    {% if row.department_label %}
+      <div class="small text-body-secondary">{{ row.department_label }}</div>
+    {% endif %}
+    {% if row.unit_label %}
+      <div class="small text-body-secondary">{{ row.unit_label }}</div>
+    {% endif %}
+  </td>
+  <td class="text-end text-nowrap d-none d-md-table-cell">{{ "%.2f"|format(row.system_qty) }}</td>
+  <td class="text-nowrap" style="min-width: 170px;">
+    {% if row.editable %}
+      <form class="d-flex align-items-center gap-1 m-0"
+            hx-post="{{ url_for('product_counter.order_count', order_id=row.order_id) }}"
+            hx-target="#{{ row.row_id }}"
+            hx-swap="outerHTML">
+        <input type="hidden" name="product_code" value="{{ row.product.code }}">
+        <input type="number" step="any" min="0" name="counted_qty"
+               class="form-control form-control-sm {% if row.error %}is-invalid{% endif %}"
+               value="{{ row.my_count.counted_qty if row.my_count else '' }}"
+               placeholder="0"
+               autocomplete="off"
+               aria-label="Cantidad contada de {{ row.product.code }}">
+        <button type="submit" class="btn btn-outline-primary btn-sm" title="Guardar">
+          <svg width="14" height="14" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+        </button>
+        {% if row.error %}
+          <div class="invalid-feedback d-block position-static mt-1">{{ row.error }}</div>
+        {% endif %}
+      </form>
+    {% elif row.my_count %}
+      <span class="fw-semibold">{{ "%.2f"|format(row.my_count.counted_qty) }}</span>
+    {% else %}
+      <span class="text-body-secondary small">Sin contar</span>
+    {% endif %}
+    {% if row.my_count and not row.editable and row.open_conflict %}
+      <span class="badge text-bg-warning ms-1">Bloqueado</span>
+    {% endif %}
+  </td>
+  <td class="text-end text-nowrap d-none d-sm-table-cell">
+    {% set diff = row.my_count.difference if row.my_count else None %}
+    {% if diff is not none %}
+      {% if diff > 0 %}
+        <span class="badge text-bg-success">+{{ "%.2f"|format(diff) }}</span>
+      {% elif diff < 0 %}
+        <span class="badge text-bg-danger">{{ "%.2f"|format(diff) }}</span>
+      {% else %}
+        <span class="badge text-bg-secondary">0.00</span>
+      {% endif %}
+    {% else %}
+      <span class="text-body-secondary">—</span>
+    {% endif %}
+  </td>
+  <td class="text-nowrap">
+    {% if row.open_conflict %}
+      <a href="{{ url_for('product_counter.conflicts') }}" class="badge text-bg-warning text-decoration-none">
+        Conflicto
+      </a>
+    {% elif row.resolved_conflict %}
+      <span class="badge text-bg-info">Resuelto</span>
+    {% elif row.item.status == "COUNTED" %}
+      {% if row.item.counted_by %}
+        <span class="badge text-bg-success">Contado</span>
+        <span class="d-none d-lg-inline small text-body-secondary ms-1">por {{ row.item.counted_by }}</span>
+      {% else %}
+        <span class="badge text-bg-success">Contado</span>
+      {% endif %}
+    {% else %}
+      <span class="badge text-bg-secondary">Pendiente</span>
+    {% endif %}
+  </td>
+  <td class="text-nowrap d-none d-lg-table-cell">
+    {% if row.other_counts %}
+      {% for c in row.other_counts %}
+        <span class="badge {% if row.open_conflict %}text-bg-warning{% else %}text-bg-light border{% endif %}">
+          {{ c.user_code }}: {{ "%.2f"|format(c.counted_qty) }}
+        </span>
+      {% endfor %}
+    {% elif row.resolved_conflict %}
+      <span class="badge text-bg-light border">Oficial: {{ "%.2f"|format(row.resolved_conflict.resolved_qty) }}</span>
+    {% else %}
+      <span class="text-body-secondary small">—</span>
+    {% endif %}
+  </td>
+</tr>

@@ -1,0 +1,93 @@
+{# Detalle de producto para el modal del inventario libre (HTMX).
+   Requiere: row (dict del servicio build_row / build_row_for_product).
+   Opcional: notice (mensaje breve tras guardar) #}
+<div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+  <div style="min-width:0;">
+    <div class="fw-semibold text-body mb-0" style="font-size: 1.05rem;">{{ row.product.description }}</div>
+    <div class="small text-body-secondary">
+      <span class="font-monospace">{{ row.product.code }}</span>
+      {% if row.department_label %} &middot; {{ row.department_label }}{% endif %}
+      {% if row.unit_label %} &middot; Unidad: {{ row.unit_label }}{% endif %}
+    </div>
+  </div>
+  {% if row.counted_qty is not none %}
+    <span class="badge text-bg-success-subtle text-success-emphasis border border-success-subtle text-nowrap">Contado</span>
+  {% else %}
+    <span class="badge text-bg-warning text-dark text-nowrap">Pendiente</span>
+  {% endif %}
+</div>
+
+{# Datos clave #}
+<div class="row g-2 mb-3">
+  <div class="col-4">
+    <div class="small text-body-secondary text-uppercase fw-semibold">Sistema</div>
+    <div class="fw-semibold text-body">{{ "%.2f"|format(row.system_qty) }}</div>
+  </div>
+  <div class="col-4">
+    <div class="small text-body-secondary text-uppercase fw-semibold">Contado</div>
+    <div class="fw-semibold text-body">
+      {% if row.counted_qty is not none %}{{ "%.2f"|format(row.counted_qty) }}{% else %}&mdash;{% endif %}
+    </div>
+  </div>
+  <div class="col-4">
+    <div class="small text-body-secondary text-uppercase fw-semibold">Diferencia</div>
+    {% if row.difference is not none %}
+      {% if row.difference > 0 %}
+        <span class="badge text-bg-success">+{{ "%.2f"|format(row.difference) }}</span>
+      {% elif row.difference < 0 %}
+        <span class="badge text-bg-danger">{{ "%.2f"|format(row.difference) }}</span>
+      {% else %}
+        <span class="badge text-bg-secondary">0.00</span>
+      {% endif %}
+    {% else %}
+      <span class="text-body-secondary">&mdash;</span>
+    {% endif %}
+  </div>
+</div>
+
+{% if row.operation_type == "LOAD" %}
+  <div class="alert alert-success py-2 small mb-3">
+    Sobrante: se cargará <strong>+{{ "%.2f"|format(row.difference) }}</strong> al depósito.
+  </div>
+{% elif row.operation_type == "DOWNLOAD" %}
+  <div class="alert alert-danger py-2 small mb-3">
+    Faltante: se descargará <strong>{{ "%.2f"|format(row.difference) }}</strong> del depósito.
+  </div>
+{% endif %}
+
+{% if notice %}
+  <div class="alert alert-success py-2 small mb-3" role="status">{{ notice }}</div>
+{% endif %}
+{% if row.error %}
+  <div class="alert alert-warning py-2 small mb-3" role="alert">{{ row.error }}</div>
+{% endif %}
+
+{% if row.editable %}
+  <form class="d-flex gap-2 align-items-center"
+        hx-push-url="false"
+        hx-post="{{ url_for('product_counter.free_inventory_count') }}"
+        hx-target="#pc-detail-body" hx-swap="innerHTML"
+        hx-indicator="#pc-detail-saving">
+    <input type="hidden" name="product_code" value="{{ row.product.code }}">
+    <label class="visually-hidden" for="pc-detail-qty">Cantidad contada de {{ row.product.code }}</label>
+    <input type="number" step="any" min="0" name="counted_qty" id="pc-detail-qty"
+           class="form-control {% if row.error %}is-invalid{% endif %}"
+           value="{{ row.counted_qty if row.counted_qty is not none else '' }}"
+           placeholder="Cantidad contada" autocomplete="off" inputmode="decimal">
+    <button type="submit" class="btn btn-success text-nowrap">Aceptar</button>
+    <span id="pc-detail-saving" class="htmx-indicator spinner-border spinner-border-sm text-success" role="status" aria-label="Guardando"></span>
+  </form>
+  {% if row.count and row.count_deletable %}
+    <form class="mt-2" method="post"
+          hx-post="{{ url_for('product_counter.free_inventory_count_delete') }}"
+          hx-target="#pc-detail-body" hx-swap="innerHTML">
+      <input type="hidden" name="product_code" value="{{ row.product.code }}">
+      <button type="submit" class="btn btn-link btn-sm text-danger p-0"
+              onclick="return confirm('¿Quitar el conteo de este producto?');">
+        Quitar conteo
+      </button>
+    </form>
+  {% endif %}
+{% else %}
+  <div class="small text-body-secondary">Solo lectura: estás viendo el conteo de otro usuario.</div>
+{% endif %}

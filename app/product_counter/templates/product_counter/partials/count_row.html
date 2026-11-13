@@ -1,0 +1,76 @@
+{# Fila de producto para la tabla de conteo (también se re-renderiza vía HTMX).
+   Requiere: row (dict del servicio build_row) #}
+<tr id="{{ row.row_id }}">
+  <td class="text-nowrap">
+    <span class="fw-semibold">{{ row.product.code }}</span>
+  </td>
+  <td>
+    {{ row.product.description }}
+    {% if row.department_label %}
+      <div class="small text-body-secondary">{{ row.department_label }}</div>
+    {% endif %}
+  </td>
+  <td class="text-end text-nowrap d-none d-md-table-cell">{{ "%.2f"|format(row.system_qty) }}</td>
+  <td class="text-nowrap" style="min-width: 190px;">
+    {% if row.editable %}
+      <form class="d-flex align-items-center gap-1 m-0"
+            hx-post="{{ url_for('product_counter.free_inventory_count') }}"
+            hx-target="#{{ row.row_id }}"
+            hx-swap="outerHTML">
+        <input type="hidden" name="product_code" value="{{ row.product.code }}">
+        <input type="number" step="any" min="0" name="counted_qty"
+               class="form-control form-control-sm {% if row.error %}is-invalid{% endif %}"
+               value="{{ row.counted_qty if row.counted_qty is not none else '' }}"
+               placeholder="0"
+               autocomplete="off"
+               aria-label="Cantidad contada de {{ row.product.code }}">
+        <button type="submit" class="btn btn-outline-primary btn-sm" title="Guardar conteo">
+          <svg width="14" height="14" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+        </button>
+        {% if row.error %}
+          <div class="invalid-feedback d-block position-static mt-1">{{ row.error }}</div>
+        {% endif %}
+      </form>
+    {% else %}
+      <span class="fw-semibold">{{ "%.2f"|format(row.counted_qty or 0) }}</span>
+      <span class="badge text-bg-secondary ms-1">Solo lectura</span>
+    {% endif %}
+  </td>
+  <td class="text-end text-nowrap d-none d-sm-table-cell">
+    {% if row.difference is not none %}
+      {% if row.difference > 0 %}
+        <span class="badge text-bg-success">+{{ "%.2f"|format(row.difference) }}</span>
+      {% elif row.difference < 0 %}
+        <span class="badge text-bg-danger">{{ "%.2f"|format(row.difference) }}</span>
+      {% else %}
+        <span class="badge text-bg-secondary">0.00</span>
+      {% endif %}
+    {% else %}
+      <span class="text-body-secondary">—</span>
+    {% endif %}
+  </td>
+  <td class="text-nowrap d-none d-lg-table-cell">
+    {% if row.operation_type == "LOAD" %}
+      <span class="badge text-bg-success">Carga (+)</span>
+    {% elif row.operation_type == "DOWNLOAD" %}
+      <span class="badge text-bg-danger">Descarga (−)</span>
+    {% elif row.count %}
+      <span class="badge text-bg-secondary">Sin diferencia</span>
+    {% else %}
+      <span class="text-body-secondary small">Pendiente</span>
+    {% endif %}
+  </td>
+  <td class="text-end text-nowrap">
+    {% if row.editable and row.count and row.count_deletable %}
+      <form class="d-inline m-0"
+            hx-post="{{ url_for('product_counter.free_inventory_count_delete') }}"
+            hx-target="#{{ row.row_id }}"
+            hx-swap="outerHTML">
+        <input type="hidden" name="product_code" value="{{ row.product.code }}">
+        <button type="submit" class="btn btn-outline-danger btn-sm" title="Quitar conteo">
+          <svg width="14" height="14" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 00-1-1h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+        </button>
+      </form>
+    {% endif %}
+  </td>
+</tr>

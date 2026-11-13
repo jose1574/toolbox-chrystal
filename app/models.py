@@ -9917,3 +9917,360 @@ class ShoppingCartItem(db.Model):
         primaryjoin="ShoppingCartItem.source_review_item_id == PurchaseReviewListItem.correlative",
         backref="shopping_cart_items",
     )
+
+
+class ProductCounterSettings(db.Model):
+    """Configuración de roles del módulo Contador de Productos."""
+
+    __tablename__ = "product_counter_settings"
+    __table_args__ = {"schema": "toolbox", "extend_existing": True}
+
+    code = db.Column(db.String(50), primary_key=True, default="DEFAULT")
+    supervisor_profiles = db.Column(db.Text, nullable=False, default="[]")
+    counter_profiles = db.Column(db.Text, nullable=False, default="[]")
+    # Frecuencia con la que cada producto vuelve a estar "por contar":
+    # WEEKLY (7 días) | MONTHLY (30) | QUARTERLY (90) | ANNUAL (365)
+    recount_frequency = db.Column(
+        db.String(20), nullable=False, default="MONTHLY"
+    )
+    updated_by = db.Column(db.String(50))
+    updated_at = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+    @staticmethod
+    def _parse_code_list(value):
+        if value is None:
+            return []
+        if isinstance(value, (list, tuple, set)):
+            items = value
+        else:
+            items = str(value).replace(";", ",").split(",")
+
+        parsed = []
+        for item in items:
+            code = str(item).strip().upper()
+            if code:
+                parsed.append(code)
+        return sorted(set(parsed))
+
+    @property
+    def supervisor_profiles_list(self):
+        try:
+            return self._parse_code_list(json.loads(self.supervisor_profiles or "[]"))
+        except (TypeError, ValueError):
+            return self._parse_code_list(self.supervisor_profiles or "[]")
+
+    @supervisor_profiles_list.setter
+    def supervisor_profiles_list(self, value):
+        self.supervisor_profiles = json.dumps(self._parse_code_list(value))
+
+    @property
+    def counter_profiles_list(self):
+        try:
+            return self._parse_code_list(json.loads(self.counter_profiles or "[]"))
+        except (TypeError, ValueError):
+            return self._parse_code_list(self.counter_profiles or "[]")
+
+    @counter_profiles_list.setter
+    def counter_profiles_list(self, value):
+        self.counter_profiles = json.dumps(self._parse_code_list(value))
+
+    @staticmethod
+    def get_or_create_default():
+        config = ProductCounterSettings.query.filter_by(code="DEFAULT").first()
+        if config is not None:
+            return config
+
+        config = ProductCounterSettings(
+            code="DEFAULT",
+            supervisor_profiles=json.dumps(["02", "08", "11"]),
+            counter_profiles=json.dumps([]),
+        )
+        db.session.add(config)
+        db.session.commit()
+        return config
+
+
+class ProductCounterFrequency(db.Model):
+    """Excepción de frecuencia de reconteo por departamento o producto.
+
+    Si no existe excepción, el producto hereda la frecuencia global
+    de ProductCounterSettings.recount_frequency.
+    """
+
+    __tablename__ = "product_counter_frequencies"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "scope", "scope_code", name="uq_product_counter_frequency_scope"
+        ),
+        {"schema": "toolbox", "extend_existing": True},
+    )
+
+    SCOPE_DEPARTMENT = "DEPARTMENT"
+    SCOPE_PRODUCT = "PRODUCT"
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    scope = db.Column(db.String(20), nullable=False)
+    scope_code = db.Column(db.String(50), nullable=False)
+    frequency = db.Column(db.String(20), nullable=False)
+    updated_by = db.Column(db.String(50))
+    updated_at = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
+class ProductCounterPeriod(db.Model):
+    """Período de conteo (mes calendario) donde se registran los conteos."""
+
+    __tablename__ = "product_counter_periods"
+    __table_args__ = {"schema": "toolbox", "extend_existing": True}
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    name = db.Column(db.String(100), nullable=False)
+    date_from = db.Column(db.Date, nullable=False)
+    date_to = db.Column(db.Date, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="OPEN")
+    created_by = db.Column(db.String(50))
+    created_at = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
+class ProductCounterOrder(db.Model):
+    """Orden de inventario creada por un supervisor y asignada a un contador."""
+
+    __tablename__ = "product_counter_orders"
+    __table_args__ = {"schema": "toolbox", "extend_existing": True}
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    code = db.Column(db.String(20), nullable=False, unique=True)
+    name = db.Column(db.String(200), nullable=False)
+    period_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "toolbox.product_counter_periods.id",
+            ondelete="CASCADE",
+            onupdate="CASCADE",
+        ),
+        nullable=False,
+    )
+    assigned_to = db.Column(db.String(50), nullable=False)
+    store_code = db.Column(db.String(50))
+    created_by = db.Column(db.String(50), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="PENDING")
+    created_at = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+    updated_at = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
+class ProductCounterOrderItem(db.Model):
+    """Producto incluido en una orden de inventario."""
+
+    __tablename__ = "product_counter_order_items"
+    __table_args__ = {"schema": "toolbox", "extend_existing": True}
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    order_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "toolbox.product_counter_orders.id",
+            ondelete="CASCADE",
+            onupdate="CASCADE",
+        ),
+        nullable=False,
+    )
+    product_code = db.Column(db.String(50), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="PENDING")
+    counted_qty = db.Column(db.Double(53))
+    counted_by = db.Column(db.String(50))
+    counted_at = db.Column(db.DateTime)
+
+
+class ProductCounterOrderCollaborator(db.Model):
+    """Usuario que colabora con el asignatario en el conteo de una orden."""
+
+    __tablename__ = "product_counter_order_collaborators"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "order_id", "user_code", name="uq_product_counter_order_collaborator"
+        ),
+        {"schema": "toolbox", "extend_existing": True},
+    )
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    order_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "toolbox.product_counter_orders.id",
+            ondelete="CASCADE",
+            onupdate="CASCADE",
+        ),
+        nullable=False,
+    )
+    user_code = db.Column(db.String(50), nullable=False)
+    added_by = db.Column(db.String(50), nullable=False)
+    created_at = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
+class ProductCounterReport(db.Model):
+    """Reporte de conteo enviado por un contador y revisado por un supervisor.
+
+    Estados: DRAFT -> PENDING_REVIEW -> APPROVED | RETURNED | CONFLICT
+    """
+
+    __tablename__ = "product_counter_reports"
+    __table_args__ = {"schema": "toolbox", "extend_existing": True}
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    code = db.Column(db.String(20), nullable=False, unique=True)
+    period_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "toolbox.product_counter_periods.id",
+            ondelete="CASCADE",
+            onupdate="CASCADE",
+        ),
+        nullable=False,
+    )
+    order_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "toolbox.product_counter_orders.id",
+            ondelete="SET NULL",
+            onupdate="CASCADE",
+        ),
+        nullable=True,
+    )
+    kind = db.Column(db.String(20), nullable=False, default="FREE")
+    store_code = db.Column(db.String(50))
+    created_by = db.Column(db.String(50), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="DRAFT")
+    load_operation_correlative = db.Column(db.Integer)
+    download_operation_correlative = db.Column(db.Integer)
+    submitted_at = db.Column(db.DateTime)
+    reviewed_by = db.Column(db.String(50))
+    reviewed_at = db.Column(db.DateTime)
+    return_reason = db.Column(db.Text)
+    created_at = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+    updated_at = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
+class ProductCounterCount(db.Model):
+    """Registro individual de conteo de un producto por un usuario."""
+
+    __tablename__ = "product_counter_counts"
+    __table_args__ = {"schema": "toolbox", "extend_existing": True}
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    report_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "toolbox.product_counter_reports.id",
+            ondelete="SET NULL",
+            onupdate="CASCADE",
+        ),
+        nullable=True,
+    )
+    period_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "toolbox.product_counter_periods.id",
+            ondelete="CASCADE",
+            onupdate="CASCADE",
+        ),
+        nullable=False,
+    )
+    order_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "toolbox.product_counter_orders.id",
+            ondelete="SET NULL",
+            onupdate="CASCADE",
+        ),
+        nullable=True,
+    )
+    product_code = db.Column(db.String(50), nullable=False)
+    store_code = db.Column(db.String(50), nullable=False)
+    user_code = db.Column(db.String(50), nullable=False)
+    system_qty = db.Column(db.Double(53), nullable=False, default=0)
+    counted_qty = db.Column(db.Double(53), nullable=False, default=0)
+    difference = db.Column(db.Double(53), nullable=False, default=0)
+    operation_type = db.Column(db.String(20))
+    status = db.Column(db.String(20), nullable=False, default="COUNTED")
+    count_date = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
+class ProductCounterConflict(db.Model):
+    """Conflicto de conteo entre dos usuarios sobre el mismo producto de una orden."""
+
+    __tablename__ = "product_counter_conflicts"
+    __table_args__ = {"schema": "toolbox", "extend_existing": True}
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    order_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "toolbox.product_counter_orders.id",
+            ondelete="CASCADE",
+            onupdate="CASCADE",
+        ),
+        nullable=False,
+    )
+    product_code = db.Column(db.String(50), nullable=False)
+    first_count_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "toolbox.product_counter_counts.id",
+            ondelete="CASCADE",
+            onupdate="CASCADE",
+        ),
+        nullable=False,
+    )
+    second_count_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "toolbox.product_counter_counts.id",
+            ondelete="CASCADE",
+            onupdate="CASCADE",
+        ),
+        nullable=False,
+    )
+    status = db.Column(db.String(20), nullable=False, default="OPEN")
+    resolved_qty = db.Column(db.Double(53))
+    resolved_by = db.Column(db.String(50))
+    resolved_at = db.Column(db.DateTime)
+    created_at = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
+class ProductCounterPeriodEdit(db.Model):
+    """Historial inmutable de cambios manuales en los períodos de conteo."""
+
+    __tablename__ = "product_counter_period_edits"
+    __table_args__ = {"schema": "toolbox", "extend_existing": True}
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    period_id = db.Column(db.Integer, nullable=False)
+    old_name = db.Column(db.String(100), nullable=False)
+    new_name = db.Column(db.String(100), nullable=False)
+    old_date_from = db.Column(db.Date, nullable=False)
+    new_date_from = db.Column(db.Date, nullable=False)
+    old_date_to = db.Column(db.Date, nullable=False)
+    new_date_to = db.Column(db.Date, nullable=False)
+    edited_by = db.Column(db.String(50), nullable=False)
+    edited_at = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )

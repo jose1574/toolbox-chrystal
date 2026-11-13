@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>{{ title }}</title>
+  <style>
+    @page { size: Letter portrait; margin: 0.45in; }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; color: #202124; font-size: 9pt; }
+    h1 { margin: 0; font-size: 17pt; }
+    h2 { margin: 18px 0 7px; font-size: 11pt; border-bottom: 1px solid #555; padding-bottom: 4px; }
+    .muted { color: #555; }
+    .header { border-bottom: 3px solid #222; padding-bottom: 10px; }
+    .meta { width: 100%; margin-top: 10px; border-collapse: collapse; }
+    .meta td { padding: 3px 7px 3px 0; width: 50%; vertical-align: top; }
+    .stats { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    .stats td { border: 1px solid #999; padding: 7px; width: 25%; }
+    .stats strong { display: block; font-size: 12pt; margin-top: 3px; }
+    table.items { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .items th, .items td { border: 1px solid #777; padding: 5px; }
+    .items th { background: #e9ecef; text-align: left; }
+    .items td.num, .items th.num { text-align: right; white-space: nowrap; }
+    .code { width: 13%; overflow-wrap: anywhere; }
+    .description { width: 25%; }
+    .unit { width: 8%; }
+    .user { width: 15%; }
+    .number { width: 10%; }
+    .kind { width: 9%; }
+    .approval { margin-top: 14px; padding: 8px; border: 1px solid #777; }
+    .footer { margin-top: 18px; text-align: center; font-size: 8pt; color: #555; }
+    tr { page-break-inside: avoid; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>{{ title }}</h1>
+    <div class="muted">Toolbox Chrystal · Generado {{ now().strftime("%d/%m/%Y %H:%M") }}</div>
+    <table class="meta">
+      <tr><td><strong>Reporte:</strong> {{ report.code }} · {{ "Orden" if report.kind == "ORDER" else "Inventario libre" }}</td><td><strong>Estado:</strong> {{ status_label }}</td></tr>
+      <tr><td><strong>Contador:</strong> {{ creator.description if creator else report.created_by }} ({{ report.created_by }})</td><td><strong>Depósito:</strong> {{ store.description if store else report.store_code }} ({{ report.store_code }})</td></tr>
+      <tr><td><strong>Período:</strong> {{ period.name if period else "—" }}</td><td><strong>Enviado:</strong> {{ report.submitted_at.strftime("%d/%m/%Y %H:%M") if report.submitted_at else "—" }}</td></tr>
+      {% if order %}<tr><td colspan="2"><strong>Orden:</strong> {{ order.code }} — {{ order.name }}</td></tr>{% endif %}
+    </table>
+  </div>
+
+  <table class="stats">
+    <tr>
+      <td>Productos<strong>{{ counts|length }}</strong></td>
+      <td>Sobrantes / carga<strong>{{ summary.positives|length }} (+{{ "%.2f"|format(summary.total_positive) }})</strong></td>
+      <td>Faltantes / descarga<strong>{{ summary.negatives|length }} ({{ "%.2f"|format(summary.total_negative) }})</strong></td>
+      <td>Sin diferencia<strong>{{ summary.zeros|length }}</strong></td>
+    </tr>
+  </table>
+
+  <h2>Detalle de conteo</h2>
+  <table class="items">
+    <thead><tr><th class="code">Código</th><th class="description">Producto</th><th class="unit">Unidad</th><th class="user">Contó</th><th class="number num">Sistema</th><th class="number num">Contado</th><th class="number num">Diferencia</th><th class="kind">Operación</th></tr></thead>
+    <tbody>
+      {% for count in counts %}
+        {% set product = products.get(count.product_code) %}
+        <tr>
+          <td>{{ count.product_code }}</td><td>{{ product.description if product else "Producto no disponible" }}</td>
+          <td>{{ units.get(count.product_code, "—") }}</td>
+          <td>{{ count_users.get(count.user_code).description if count_users.get(count.user_code) else count.user_code }}</td>
+          <td class="num">{{ "%.2f"|format(count.system_qty) }}</td><td class="num">{{ "%.2f"|format(count.counted_qty) }}</td><td class="num">{{ "%+.2f"|format(count.difference) }}</td>
+          <td>{% if count.operation_type == "LOAD" %}Carga{% elif count.operation_type == "DOWNLOAD" %}Descarga{% else %}—{% endif %}</td>
+        </tr>
+      {% else %}<tr><td colspan="8">No hay conteos registrados.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+
+  {% if report.load_operation_correlative or report.download_operation_correlative %}
+    <h2>Operaciones relacionadas</h2>
+    <table class="items"><thead><tr><th>Tipo</th><th>Correlativo</th><th>Estado</th></tr></thead><tbody>
+      {% if report.load_operation_correlative %}<tr><td>Carga (sobrantes)</td><td>{{ report.load_operation_correlative }}</td><td>{{ "Procesada" if report.status == "APPROVED" else "Pendiente de aprobación" }}</td></tr>{% endif %}
+      {% if report.download_operation_correlative %}<tr><td>Descarga (faltantes)</td><td>{{ report.download_operation_correlative }}</td><td>{{ "Procesada" if report.status == "APPROVED" else "Pendiente de aprobación" }}</td></tr>{% endif %}
+    </tbody></table>
+  {% endif %}
+
+  {% if participants %}
+    <h2>Usuarios participantes</h2>
+    <p>{% for participant in participants %}{{ participant.description }} ({{ participant.code }}){% if not loop.last %} · {% endif %}{% endfor %}</p>
+  {% endif %}
+
+  {% if report.status == "APPROVED" %}
+    <div class="approval"><strong>Aprobado por:</strong> {{ reviewer.description if reviewer else report.reviewed_by }} · {{ report.reviewed_at.strftime("%d/%m/%Y %H:%M") if report.reviewed_at else "—" }}</div>
+  {% endif %}
+  <div class="footer">Documento generado por el módulo Contador de Productos · {{ report.code }}</div>
+</body>
+</html>

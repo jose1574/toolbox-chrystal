@@ -1,0 +1,560 @@
+{% extends "base.html" %}
+{% block title %}Configuración - Contador de Productos - Toolbox{% endblock %}
+
+{% block page_header %}
+  {% set breadcrumb_items = [
+    {"label": "Inicio", "url": url_for("main.index")},
+    {"label": "Inventario", "url": url_for("inventory.index")},
+    {"label": "Contador de productos", "url": url_for("product_counter.panel")},
+    {"label": "Configuración", "url": None}
+  ] %}
+  {% include "product_counter/partials/page_header.html" %}
+{% endblock %}
+
+{% block content %}
+<style>
+  .pc-title { font-size: 1.35rem; }
+  @media (min-width: 768px) { .pc-title { font-size: 1.75rem; } }
+  .pc-profile-row {
+    font-size: .9rem;
+    min-height: 46px;
+    transition: background-color .12s ease;
+    cursor: pointer;
+  }
+  .pc-profile-row:hover { background-color: var(--bs-tertiary-bg); }
+  .pc-profile-row.is-hidden { display: none; }
+  .pc-chip {
+    font-size: .78rem;
+    max-width: 100%;
+  }
+</style>
+
+<div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 gap-md-3 mb-3">
+    <div>
+      <h1 class="fw-semibold text-body mb-1 pc-title">Configuración del módulo</h1>
+      <p class="text-body-secondary mb-0">
+        Define qué perfiles del ERP tienen rol <strong>Supervisor</strong>.
+        Los demás perfiles trabajan como <strong>Contador</strong>.
+      </p>
+    </div>
+    <a href="{{ url_for('product_counter.panel') }}" class="btn btn-outline-secondary btn-sm">Volver al panel</a>
+  </div>
+
+  {# Resumen actual #}
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-md-4">
+      <div class="pc-count-box card border-secondary-subtle bg-body shadow-sm h-100">
+        <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center gap-2">
+          <span class="small text-body-secondary">Perfiles supervisores</span>
+          <span class="h3 fw-semibold text-primary mb-0">{{ supervisor_profile_count }}</span>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4">
+      <div class="card border-secondary-subtle bg-body shadow-sm h-100">
+        <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center gap-2">
+          <span class="small text-body-secondary">Usuarios supervisores</span>
+          <span class="h3 fw-semibold text-success mb-0">{{ supervisor_users|length }}</span>
+        </div>
+      </div>
+    </div>
+    <div class="col-12 col-md-4 d-flex align-items-center">
+      <div class="alert alert-info py-2 small mb-0 w-100" role="note">
+        El cambio aplica de inmediato en todo el módulo.
+      </div>
+    </div>
+  </div>
+
+  <form method="post" action="{{ url_for('product_counter.settings') }}" id="pc-settings-form">
+    <div class="row g-3">
+      {# ===== Lista de perfiles ===== #}
+      <div class="col-12 col-lg-7">
+        <div class="card border border-secondary-subtle bg-body shadow-sm h-100">
+          <div class="card-header bg-body">
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+              <span class="fw-semibold">Perfiles del ERP</span>
+              <div class="input-group input-group-sm" style="max-width: 16rem;">
+                <input type="search" class="form-control" id="pc-profile-search"
+                       placeholder="Buscar perfil..." aria-label="Buscar perfil">
+                <button class="btn btn-outline-secondary" type="button" id="pc-profile-search-clear" aria-label="Limpiar búsqueda">&times;</button>
+              </div>
+            </div>
+          </div>
+          <ul class="list-group list-group-flush" id="pc-profile-list">
+            {% for row in profile_rows %}
+              <li class="list-group-item border-0 border-bottom bg-body px-0 py-0 pc-profile-item"
+                  data-search="{{ (row.code ~ ' ' ~ row.description)|lower }}">
+                <label class="list-group-item d-flex align-items-center gap-2 px-3 py-2 pc-profile-row mb-0 border-0">
+                  <input class="form-check-input flex-shrink-0 pc-profile-check" type="checkbox"
+                         name="supervisor_profiles" value="{{ row.code }}"
+                         {% if row.selected %}checked{% endif %}>
+                  <span class="flex-grow-1" style="min-width:0;">
+                    <span class="d-flex align-items-center gap-2 flex-wrap">
+                      <span class="badge text-bg-dark">{{ row.code }}</span>
+                      <span class="fw-semibold text-truncate">{{ row.description }}</span>
+                      {% if row.selected %}<span class="badge text-bg-success">Actual</span>{% endif %}
+                    </span>
+                    <span class="d-block text-body-secondary" style="font-size:.78rem;">
+                      {{ row.users|length }} usuario(s) activo(s)
+                    </span>
+                  </span>
+                </label>
+              </li>
+            {% else %}
+              <li class="list-group-item border-0 text-center text-body-secondary py-4">
+                No hay perfiles disponibles en el ERP.
+              </li>
+            {% endfor %}
+          </ul>
+          <div class="card-footer bg-body small text-body-secondary">
+            Selecciona al menos un perfil. El resto tendrá rol Contador.
+          </div>
+        </div>
+      </div>
+
+      {# ===== Vista previa + guardar ===== #}
+      <div class="col-12 col-lg-5">
+        <div class="card border border-secondary-subtle bg-body shadow-sm mb-3">
+          <div class="card-header bg-body d-flex justify-content-between align-items-center">
+            <span class="fw-semibold">Serán supervisores</span>
+            <span class="badge text-bg-primary" id="pc-preview-count">{{ supervisor_users|length }}</span>
+          </div>
+          <div class="card-body">
+            <div id="pc-preview-chips" class="d-flex flex-wrap gap-1">
+              {% for user in supervisor_users %}
+                <span class="badge text-bg-primary-subtle text-primary-emphasis border pc-chip"
+                      data-profile="{{ (user.profile or '')|upper }}">
+                  {{ user.code }} — {{ user.description }}
+                </span>
+              {% else %}
+                <span class="text-body-secondary small" id="pc-preview-empty">
+                  Ningún usuario: selecciona al menos un perfil.
+                </span>
+              {% endfor %}
+            </div>
+            <div class="small text-body-secondary mt-2" id="pc-preview-profiles">
+              Perfiles: {{ supervisor_profile_count }}
+            </div>
+          </div>
+        </div>
+
+        <div class="d-grid gap-2">
+          <button type="submit" class="btn btn-primary">Guardar configuración</button>
+          <a href="{{ url_for('product_counter.panel') }}" class="btn btn-outline-secondary">Cancelar</a>
+        </div>
+
+        <div class="card border border-secondary-subtle bg-body-tertiary mt-3">
+          <div class="card-body small text-body-secondary">
+            <strong class="text-body">¿Qué controla esto?</strong>
+            <ul class="mb-0 mt-1 ps-3">
+              <li>Quién ve el panel del supervisor y crea órdenes.</li>
+              <li>Quién resuelve conflictos y aprueba reportes.</li>
+              <li>Quién accede a esta pantalla de configuración.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  {# ===== Frecuencia de reconteo ===== #}
+  <div class="card border border-secondary-subtle bg-body shadow-sm mt-3" id="frequency">
+    <div class="card-header bg-body d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span class="fw-semibold">Frecuencia de reconteo de productos</span>
+      <span class="badge text-bg-light border px-3 py-2">
+        Actual: {{ frequency_label }} ({{ frequency_days }} días)
+      </span>
+    </div>
+    <div class="card-body">
+      <p class="small text-body-secondary">
+        Después de cada conteo, el producto vuelve a la lista
+        <strong>Por contar</strong> cuando se cumple este tiempo. Úsalo para
+        definir qué tan seguido se inventaría cada producto.
+      </p>
+
+      <form method="post" action="{{ url_for('product_counter.settings') }}" id="pc-frequency-form">
+        <div class="row g-2 mb-3">
+          {% for code, days in frequency_options %}
+            <div class="col-6 col-md-3">
+              <label class="card h-100 cursor-pointer {% if frequency == code %}border-primary bg-primary-subtle{% else %}border-secondary-subtle bg-body{% endif %}"
+                     style="cursor: pointer;">
+                <div class="card-body py-2 px-3 d-flex align-items-center gap-2">
+                  <input class="form-check-input flex-shrink-0" type="radio" name="recount_frequency"
+                         value="{{ code }}" id="freq-{{ code }}" {% if frequency == code %}checked{% endif %}>
+                  <span class="flex-grow-1" style="min-width:0;">
+                    <span class="d-block fw-semibold">{{ frequency_labels[code] }}</span>
+                    <span class="d-block text-body-secondary" style="font-size:.75rem;">{{ days }} días</span>
+                  </span>
+                </div>
+              </label>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="submit" class="btn btn-primary btn-sm">Guardar frecuencia</button>
+          <a href="{{ url_for('product_counter.due', status='due') }}" class="btn btn-outline-info btn-sm">Ver lista Por contar</a>
+        </div>
+      </form>
+
+      <div class="row g-2 mt-1 small text-body-secondary">
+        <div class="col-12 col-md-6"><strong>Semanal:</strong> conteo cada 7 días.</div>
+        <div class="col-12 col-md-6"><strong>Mensual:</strong> conteo cada 30 días.</div>
+        <div class="col-12 col-md-6"><strong>Trimestral:</strong> conteo cada 90 días.</div>
+        <div class="col-12 col-md-6"><strong>Anual:</strong> conteo cada 365 días.</div>
+      </div>
+    </div>
+  </div>
+
+  {# ===== Excepciones de frecuencia (departamento / producto) ===== #}
+  <div class="card border border-secondary-subtle bg-body shadow-sm mt-3" id="frequency-overrides">
+    <div class="card-header bg-body d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span class="fw-semibold">Frecuencia por departamento y por producto</span>
+      <span class="d-flex gap-2">
+        <span class="badge text-bg-light border px-3 py-2">
+          Departamentos: {{ dept_overrides|length }}
+        </span>
+        <span class="badge text-bg-light border px-3 py-2">
+          Productos: {{ product_overrides|length }}
+        </span>
+      </span>
+    </div>
+    <div class="card-body">
+      <p class="small text-body-secondary">
+        Estas excepciones tienen prioridad sobre la frecuencia global.
+        Orden de resolución: <strong>producto</strong> &rarr;
+        <strong>departamento</strong> &rarr; <strong>global</strong>.
+        Deja un valor en <em>Heredar</em> para quitar la excepción.
+      </p>
+
+      <form method="post" action="{{ url_for('product_counter.settings') }}#frequency-overrides"
+            id="pc-override-form">
+        <input type="hidden" name="save_frequency_overrides" value="1">
+
+        <div class="row g-3">
+          {# ---- Por departamento ---- #}
+          <div class="col-12 col-xl-6">
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <h2 class="h6 fw-semibold mb-0">Departamentos</h2>
+              <div class="flex-grow-1" style="height:1px; background-color: var(--bs-border-color);"></div>
+            </div>
+            <div class="row g-2">
+              {% for code, name in departments %}
+                {% set current = dept_overrides.get(code|upper, '') %}
+                <div class="col-12 col-sm-6">
+                  <div class="border rounded p-2 h-100 {% if current %}border-primary bg-primary-subtle{% else %}border-secondary-subtle{% endif %}">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                      <span class="small fw-semibold text-truncate" title="{{ name }}">{{ name }}</span>
+                      <span class="badge text-bg-dark flex-shrink-0">{{ code }}</span>
+                    </div>
+                    <select class="form-select form-select-sm" name="dept:{{ code }}"
+                            aria-label="Frecuencia del departamento {{ name }}">
+                      <option value="" {% if not current %}selected{% endif %}>Heredar ({{ frequency_label }})</option>
+                      {% for freq_code, freq_name in frequency_options_full.items() %}
+                        <option value="{{ freq_code }}" {% if current == freq_code %}selected{% endif %}>
+                          {{ freq_name }}
+                        </option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                </div>
+              {% else %}
+                <div class="col-12"><span class="small text-body-secondary">No hay departamentos.</span></div>
+              {% endfor %}
+            </div>
+          </div>
+
+          {# ---- Por producto ---- #}
+          <div class="col-12 col-xl-6">
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <h2 class="h6 fw-semibold mb-0">Productos</h2>
+              <div class="flex-grow-1" style="height:1px; background-color: var(--bs-border-color);"></div>
+            </div>
+
+            <label class="visually-hidden" for="pc-freq-product-search">Buscar producto</label>
+            <div class="input-group mb-2">
+              <input type="search" class="form-control" id="pc-freq-product-search"
+                     placeholder="Buscar por código o descripción..." autocomplete="off"
+                     aria-describedby="pc-freq-search-status">
+              <button class="btn btn-outline-secondary" type="button"
+                      id="pc-freq-search-clear" aria-label="Limpiar">&times;</button>
+            </div>
+            <div class="small text-body-secondary mb-2" id="pc-freq-search-status" role="status"></div>
+            <div class="border rounded mb-2" id="pc-freq-results" hidden></div>
+
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <span class="small fw-semibold">Excepciones activas</span>
+              <span class="badge text-bg-primary" id="pc-freq-count">{{ product_overrides|length }}</span>
+            </div>
+
+            <div class="vstack gap-2" id="pc-freq-list">
+              {% for prod_code, freq_code in product_overrides|dictsort %}
+                <div class="border border-secondary-subtle rounded p-2 pc-freq-row"
+                     data-code="{{ prod_code }}" data-existing="1" data-search="{{ prod_code|lower }}">
+                  <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="badge text-bg-dark flex-shrink-0">{{ prod_code }}</span>
+                    <select class="form-select form-select-sm flex-grow-1 pc-freq-select"
+                            style="max-width: 12rem;"
+                            name="product:{{ prod_code }}" aria-label="Frecuencia del producto {{ prod_code }}">
+                      <option value="" selected>Quitar excepción</option>
+                      {% for f_code, f_name in frequency_options_full.items() %}
+                        <option value="{{ f_code }}" {% if freq_code == f_code %}selected{% endif %}>
+                          {{ f_name }}
+                        </option>
+                      {% endfor %}
+                    </select>
+                    <button type="button" class="btn btn-outline-danger btn-sm pc-freq-remove"
+                            aria-label="Quitar excepción de {{ prod_code }}">&times;</button>
+                  </div>
+                </div>
+              {% else %}
+                <div class="small text-body-secondary" id="pc-freq-empty">
+                  Sin excepciones por producto: todos heredan la frecuencia de su
+                  departamento o la global.
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <button type="submit" class="btn btn-primary btn-sm">Guardar excepciones</button>
+          <a href="{{ url_for('product_counter.due', status='due') }}" class="btn btn-outline-info btn-sm">Ver lista Por contar</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const search = document.getElementById("pc-profile-search");
+  const clearBtn = document.getElementById("pc-profile-search-clear");
+  const items = [...document.querySelectorAll(".pc-profile-item")];
+  const checks = [...document.querySelectorAll(".pc-profile-check")];
+  const chips = document.getElementById("pc-preview-chips");
+  const count = document.getElementById("pc-preview-count");
+  const profilesInfo = document.getElementById("pc-preview-profiles");
+  const form = document.getElementById("pc-settings-form");
+  if (!form) return;
+
+  // Vistas previas: usuarios por perfil (desde los datos del servidor)
+  const usersByProfile = {};
+  {% for row in profile_rows %}
+  usersByProfile[{{ row.code|tojson }}] = [
+    {% for u in row.users %}{{ [u.code, u.description, u.profile or ""]|tojson }},{% endfor %}
+  ];
+  {% endfor %}
+
+  const applyFilter = () => {
+    const term = (search?.value || "").trim().toLowerCase();
+    items.forEach((item) => {
+      item.classList.toggle("is-hidden", term !== "" && !item.dataset.search.includes(term));
+    });
+  };
+
+  const renderPreview = () => {
+    const selected = checks.filter((c) => c.checked).map((c) => c.value);
+    const users = selected.flatMap((code) => usersByProfile[code] || []);
+    chips.innerHTML = "";
+    if (!users.length) {
+      chips.innerHTML = '<span class="text-body-secondary small">Ningún usuario: selecciona al menos un perfil.</span>';
+    } else {
+      for (const [code, name, profile] of users) {
+        const chip = document.createElement("span");
+        chip.className = "badge text-bg-primary-subtle text-primary-emphasis border pc-chip";
+        chip.dataset.profile = (profile || "").toUpperCase();
+        chip.textContent = `${code} — ${name}`;
+        chips.appendChild(chip);
+      }
+    }
+    count.textContent = users.length;
+    profilesInfo.textContent = `Perfiles: ${selected.length}`;
+    // Marcar/quitar la insignia "Actual" según la selección
+    items.forEach((item) => {
+      const check = item.querySelector(".pc-profile-check");
+      const badge = [...item.querySelectorAll(".badge")].find((b) => b.textContent.trim() === "Actual");
+      if (check.checked && !badge) {
+        const span = document.createElement("span");
+        span.className = "badge text-bg-success";
+        span.textContent = "Actual";
+        check.closest("label").querySelector("span span").appendChild(span);
+      } else if (!check.checked && badge) {
+        badge.remove();
+      }
+    });
+  };
+
+  search?.addEventListener("input", applyFilter);
+  clearBtn?.addEventListener("click", () => { search.value = ""; applyFilter(); search.focus(); });
+  checks.forEach((c) => c.addEventListener("change", renderPreview));
+
+  form.addEventListener("submit", (event) => {
+    const anyChecked = checks.some((c) => c.checked);
+    if (!anyChecked) {
+      event.preventDefault();
+      alert("Selecciona al menos un perfil de supervisor.");
+    }
+  });
+
+  renderPreview();
+})();
+</script>
+
+<script>
+(() => {
+  const input = document.getElementById("pc-freq-product-search");
+  const clearBtn = document.getElementById("pc-freq-search-clear");
+  const status = document.getElementById("pc-freq-search-status");
+  const results = document.getElementById("pc-freq-results");
+  const list = document.getElementById("pc-freq-list");
+  const count = document.getElementById("pc-freq-count");
+  if (!input || !list) return;
+
+  const freqOptions = {{ frequency_options_full|tojson }};
+  let timer = null;
+
+  const updateCount = () => {
+    const rows = list.querySelectorAll(".pc-freq-row");
+    if (count) count.textContent = rows.length;
+    const empty = document.getElementById("pc-freq-empty");
+    if (empty) empty.hidden = rows.length > 0;
+  };
+
+  const renderResults = (items) => {
+    results.innerHTML = "";
+    if (!items.length) {
+      results.hidden = true;
+      status.textContent = "Sin coincidencias.";
+      return;
+    }
+    results.hidden = false;
+    status.textContent = `${items.length} resultado(s).`;
+    for (const item of items) {
+      const row = document.createElement("div");
+      row.className = "d-flex align-items-center gap-2 p-2 border-bottom";
+      const already = list.querySelector(`.pc-freq-row[data-code="${CSS.escape(item.code)}"]`);
+      row.innerHTML = `
+        <span class="badge text-bg-dark flex-shrink-0"></span>
+        <span class="flex-grow-1 small text-truncate" style="min-width:0;"></span>
+        <button type="button" class="btn btn-outline-primary btn-sm flex-shrink-0"></button>`;
+      row.querySelector(".badge").textContent = item.code;
+      const label = row.querySelector("span.flex-grow-1");
+      label.textContent = item.description || "";
+      label.title = item.description || "";
+      const btn = row.querySelector("button");
+      btn.textContent = already ? "Ya agregado" : "Agregar";
+      btn.disabled = !!already;
+      if (already) btn.classList.replace("btn-outline-primary", "btn-outline-secondary");
+      btn.addEventListener("click", () => addRow(item));
+      results.appendChild(row);
+    }
+  };
+
+  const addRow = (item) => {
+    if (list.querySelector(`.pc-freq-row[data-code="${CSS.escape(item.code)}"]`)) return;
+    const empty = document.getElementById("pc-freq-empty");
+    if (empty) empty.remove();
+
+    const wrap = document.createElement("div");
+    wrap.className = "border border-primary rounded p-2 pc-freq-row";
+    wrap.dataset.code = item.code;
+    wrap.dataset.search = (item.code + " " + (item.description || "")).toLowerCase();
+
+    const head = document.createElement("div");
+    head.className = "d-flex align-items-center gap-2 mb-2";
+    head.innerHTML = `<span class="badge text-bg-dark flex-shrink-0"></span>
+      <span class="small text-truncate flex-grow-1" style="min-width:0;"></span>`;
+    head.querySelector(".badge").textContent = item.code;
+    const desc = head.querySelector("span.flex-grow-1");
+    desc.textContent = item.description || "";
+    desc.title = item.description || "";
+
+    const select = document.createElement("select");
+    select.className = "form-select form-select-sm pc-freq-select";
+    select.name = `product:${item.code}`;
+    select.setAttribute("aria-label", `Frecuencia del producto ${item.code}`);
+    for (const [code, name] of Object.entries(freqOptions)) {
+      const opt = document.createElement("option");
+      opt.value = code;
+      opt.textContent = name;
+      select.appendChild(opt);
+    }
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "btn btn-outline-danger btn-sm pc-freq-remove";
+    remove.setAttribute("aria-label", `Quitar excepción de ${item.code}`);
+    remove.innerHTML = "&times;";
+    remove.addEventListener("click", () => { wrap.remove(); updateCount(); });
+
+    const foot = document.createElement("div");
+    foot.className = "d-flex align-items-center gap-2";
+    foot.appendChild(select);
+    foot.appendChild(remove);
+
+    wrap.appendChild(head);
+    wrap.appendChild(foot);
+    list.appendChild(wrap);
+    updateCount();
+    status.textContent = `Agregado ${item.code}. Elige una frecuencia y guarda.`;
+  };
+
+  const search = async () => {
+    const term = input.value.trim();
+    if (term.length < 2) {
+      results.hidden = true;
+      results.innerHTML = "";
+      status.textContent = "";
+      return;
+    }
+    status.textContent = "Buscando...";
+    try {
+      const url = "{{ url_for('product_counter.settings_frequency_search') }}?q=" + encodeURIComponent(term);
+      const resp = await fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } });
+      const data = await resp.json();
+      renderResults(data.results || []);
+    } catch (err) {
+      status.textContent = "Error al buscar productos.";
+    }
+  };
+
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(search, 300);
+  });
+  clearBtn?.addEventListener("click", () => {
+    input.value = "";
+    results.hidden = true;
+    results.innerHTML = "";
+    status.textContent = "";
+    input.focus();
+  });
+
+  list.addEventListener("click", (event) => {
+    const btn = event.target.closest(".pc-freq-remove");
+    if (!btn) return;
+    const row = btn.closest(".pc-freq-row");
+    if (!row) return;
+    if (row.dataset.existing === "1") {
+      // Existe en BD: se envía vacío para eliminarla al guardar.
+      row.innerHTML = `<div class="d-flex align-items-center gap-2">
+        <span class="badge text-bg-dark flex-shrink-0">${row.dataset.code}</span>
+        <span class="small text-body-secondary flex-grow-1">Se quitará al guardar.</span>
+      </div>
+      <input type="hidden" name="product:${row.dataset.code}" value="">`;
+      row.classList.remove("border-primary", "bg-primary-subtle");
+      row.classList.add("border-secondary-subtle");
+      row.dataset.existing = "0";
+    } else {
+      row.remove();
+    }
+    updateCount();
+  });
+
+  updateCount();
+})();
+</script>
+{% endblock %}
+
+{% block page_footer %}{% include "product_counter/partials/page_footer.html" %}{% endblock %}

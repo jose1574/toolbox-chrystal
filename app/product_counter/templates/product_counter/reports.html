@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Reportes de inventario - Contador de Productos - Toolbox{% endblock %}
+
+{% block page_header %}
+  {% set breadcrumb_items = [
+    {"label": "Inicio", "url": url_for("main.index")},
+    {"label": "Inventario", "url": url_for("inventory.index")},
+    {"label": "Contador de productos", "url": url_for("product_counter.panel")},
+    {"label": "Reportes", "url": None}
+  ] %}
+  {% include "product_counter/partials/page_header.html" %}
+{% endblock %}
+
+{% block content %}
+<style>
+  .pc-title { font-size: 1.35rem; }
+  @media (min-width: 768px) { .pc-title { font-size: 1.75rem; } }
+  .pc-item {
+    font-size: .85rem;
+    line-height: 1.25;
+    min-height: 44px;
+    transition: background-color .12s ease;
+  }
+  .pc-item:hover, .pc-item:focus-visible { background-color: var(--bs-tertiary-bg); }
+  @media (min-width: 768px) { .pc-item { font-size: .9rem; min-height: 50px; } }
+  .pc-report-main { min-width: 0; width: 100%; }
+  .pc-report-side { width: 100%; }
+  @media (min-width: 768px) {
+    .pc-report-main { width: auto; flex: 1; }
+    .pc-report-side { width: auto; }
+  }
+</style>
+<div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 gap-md-3 mb-3">
+    <div>
+      <h1 class="fw-semibold text-body mb-1 pc-title">Reportes de inventario</h1>
+      <p class="text-body-secondary mb-0">
+        {% if is_supervisor_page %}
+          Revisa los conteos enviados y aprueba las operaciones pendientes de Chyrstal.
+        {% else %}
+          Consulta el estado y descarga el PDF de tus reportes.
+        {% endif %}
+      </p>
+    </div>
+    <a href="{{ url_for('product_counter.panel') }}" class="btn btn-outline-secondary btn-sm">Volver al panel</a>
+  </div>
+
+  {# Resumen por estado #}
+  <div class="row g-2 mb-3">
+    {% for code, label in report_statuses.items() %}
+      {% set n = status_counts.get(code, 0) %}
+      <div class="col-6 col-md-3 col-xl-2">
+        <a href="{{ url_for('product_counter.reports', status=code) }}" class="text-decoration-none">
+          <div class="card h-100 border-secondary-subtle bg-body shadow-sm pc-item">
+            <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center gap-2">
+              <span class="small text-body-secondary text-truncate">{{ label }}</span>
+              <span class="badge {% if code == 'PENDING_REVIEW' and n %}text-bg-warning text-dark{% elif code == 'APPROVED' %}text-bg-success{% elif code == 'RETURNED' and n %}text-bg-danger{% else %}text-bg-light border{% endif %}">{{ n }}</span>
+            </div>
+          </div>
+        </a>
+      </div>
+    {% endfor %}
+  </div>
+
+  <ul class="nav nav-pills flex-wrap gap-1 mb-3">
+    <li class="nav-item"><a class="nav-link py-1 px-3 {% if not status_filter %}active{% endif %}" href="{{ url_for('product_counter.reports') }}">Todos</a></li>
+    {% for code, label in report_statuses.items() %}
+      <li class="nav-item"><a class="nav-link py-1 px-3 {% if status_filter == code %}active{% endif %}" href="{{ url_for('product_counter.reports', status=code) }}">{{ label }}</a></li>
+    {% endfor %}
+  </ul>
+
+  {# Lista compacta #}
+  <div class="card border border-secondary-subtle bg-body shadow-sm">
+    <div class="card-header bg-body d-flex justify-content-between align-items-center small">
+      <span class="text-body-secondary">{{ reports_list|length }} reporte(s)</span>
+      <span class="text-body-secondary">Período {{ period.name }}</span>
+    </div>
+    <ul class="list-group list-group-flush">
+      {% for entry in reports_list %}
+        {% set r = entry.report %}
+        <li class="list-group-item border-0 border-bottom bg-body px-0 py-0">
+          <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center gap-2 px-3 py-2 pc-item">
+            <a class="pc-report-main text-decoration-none text-body d-flex flex-column"
+               href="{{ url_for('product_counter.report_detail', report_id=r.id) }}">
+              <span class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="fw-semibold text-truncate">
+                  {% if r.kind == "ORDER" and entry.order %}{{ entry.order.name }}{% else %}Inventario libre{% endif %}
+                </span>
+                <span class="badge text-bg-dark text-nowrap">{{ r.code }}</span>
+                {% if r.status == "PENDING_REVIEW" %}
+                  <span class="badge text-bg-warning text-dark">Por revisar</span>
+                {% elif r.status == "APPROVED" %}
+                  <span class="badge text-bg-success">Aprobado</span>
+                {% elif r.status == "RETURNED" %}
+                  <span class="badge text-bg-danger">Devuelto</span>
+                {% elif r.status == "DRAFT" %}
+                  <span class="badge text-bg-secondary">Borrador</span>
+                {% else %}
+                  <span class="badge text-bg-info">{{ report_statuses.get(r.status, r.status) }}</span>
+                {% endif %}
+                {% if r.kind == "ORDER" %}<span class="badge text-bg-light border">Orden</span>{% endif %}
+              </span>
+              <span class="small text-body-secondary text-truncate">
+                Depósito {{ r.store_code or "—" }}
+                &middot; {{ entry.creator.description if entry.creator else r.created_by }}
+                &middot; {{ entry.total_counted }} productos
+                &middot; {{ r.submitted_at.strftime("%d/%m/%Y %H:%M") if r.submitted_at else "Sin enviar" }}
+              </span>
+            </a>
+            <div class="d-flex gap-2 flex-shrink-0 pc-report-side">
+              <a href="{{ url_for('product_counter.report_detail', report_id=r.id) }}"
+                 class="btn btn-outline-primary btn-sm flex-grow-1 flex-md-grow-0">Ver detalle</a>
+              <a href="{{ url_for('product_counter.report_pdf', report_id=r.id) }}"
+                 class="btn btn-outline-secondary btn-sm" target="_blank" rel="noopener">PDF</a>
+            </div>
+          </div>
+        </li>
+      {% else %}
+        <li class="list-group-item border-0 text-center text-body-secondary py-5">
+          <h5 class="fw-semibold text-body">No hay reportes</h5>
+          <p class="mb-0">No existen reportes para este período y filtro.</p>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endblock %}
+
+{% block page_footer %}{% include "product_counter/partials/page_footer.html" %}{% endblock %}

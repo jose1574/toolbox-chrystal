@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Inventario libre - Contador de Productos - Toolbox{% endblock %}
+
+{% block page_header %}
+  {% set breadcrumb_items = [
+    {"label": "Inicio", "url": url_for("main.index")},
+    {"label": "Inventario", "url": url_for("inventory.index")},
+    {"label": "Contador de productos", "url": url_for("product_counter.panel")},
+    {"label": "Inventario libre", "url": None}
+  ] %}
+  {% include "product_counter/partials/page_header.html" %}
+{% endblock %}
+
+{% block content %}
+<style>
+  .pc-title { font-size: 1.35rem; }
+  @media (min-width: 768px) { .pc-title { font-size: 1.75rem; } }
+  .pc-item {
+    font-size: .85rem;
+    line-height: 1.25;
+    min-height: 38px;
+    cursor: pointer;
+    transition: background-color .12s ease;
+  }
+  .pc-item:hover, .pc-item:focus-visible { background-color: var(--bs-tertiary-bg); }
+  .pc-item-name { max-width: 100%; }
+  @media (min-width: 768px) { .pc-item { font-size: .9rem; min-height: 42px; } }
+</style>
+
+<div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 gap-md-3 mb-3">
+    <div>
+      <h1 class="fw-semibold text-body mb-1 pc-title">Inventario libre</h1>
+      <p class="text-body-secondary mb-0">
+        Depósito: <strong>{{ store.code }} — {{ store.description }}</strong>
+        &middot; Período: <strong>{{ period.name }}</strong>
+      </p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{{ url_for('product_counter.free_inventory_change_store') }}" class="btn btn-outline-secondary btn-sm">
+        Cambiar depósito
+      </a>
+      <a href="{{ url_for('product_counter.free_inventory_summary') }}" class="btn btn-primary btn-sm">
+        Resumen y envío
+        {% if draft_count %}
+          <span class="badge text-bg-light ms-1">{{ draft_count }}</span>
+        {% endif %}
+      </a>
+    </div>
+  </div>
+
+  {# Filtros #}
+  <form method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-12 col-md-6">
+      <label class="form-label small fw-semibold text-uppercase text-body-secondary" for="f-q">Buscar</label>
+      <div class="input-group input-group-sm">
+        <input type="text" class="form-control" id="f-q" name="q"
+               value="{{ query_args.q }}" placeholder="Código o descripción...">
+        <button type="submit" class="btn btn-outline-primary">Filtrar</button>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small fw-semibold text-uppercase text-body-secondary" for="f-dept">Departamento</label>
+      <select class="form-select form-select-sm" id="f-dept" name="department">
+        <option value="">Todos</option>
+        {% for d in departments %}
+          <option value="{{ d.code }}" {% if query_args.department == d.code %}selected{% endif %}>
+            {{ d.description }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small fw-semibold text-uppercase text-body-secondary" for="f-user">Conteo de</label>
+      <select class="form-select form-select-sm" id="f-user" name="user">
+        {% for u in count_users %}
+          <option value="{{ u.code }}" {% if view_user == u.code %}selected{% endif %}>
+            {{ u.code }} — {{ u.description }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-6">
+      <label class="form-label small fw-semibold text-uppercase text-body-secondary d-block mb-1">Estado</label>
+      <div class="btn-group btn-group-sm w-100" role="group" aria-label="Estado del conteo">
+        <input type="radio" class="btn-check" name="status" id="st-all" value="all"
+               {% if query_args.status == 'all' %}checked{% endif %}
+               onchange="this.form.submit()">
+        <label class="btn btn-outline-secondary" for="st-all">Todos</label>
+        <input type="radio" class="btn-check" name="status" id="st-pending" value="pending"
+               {% if query_args.status == 'pending' %}checked{% endif %}
+               onchange="this.form.submit()">
+        <label class="btn btn-outline-secondary" for="st-pending">Pendientes</label>
+        <input type="radio" class="btn-check" name="status" id="st-counted" value="counted"
+               {% if query_args.status == 'counted' %}checked{% endif %}
+               onchange="this.form.submit()">
+        <label class="btn btn-outline-secondary" for="st-counted">Contados</label>
+      </div>
+    </div>
+    <div class="col-12 col-md-6 d-flex align-items-center">
+      {% if query_args.status != 'all' or query_args.department or query_args.q or view_user != current_user.code %}
+        <a href="{{ url_for('product_counter.free_inventory') }}" class="btn btn-link btn-sm px-0">Limpiar filtros</a>
+      {% endif %}
+    </div>
+  </form>
+
+  {# Lista compacta de productos #}
+  <div class="card border border-secondary-subtle bg-body shadow-sm">
+    <div class="card-header bg-body d-flex justify-content-between align-items-center small">
+      <span class="text-body-secondary">
+        {{ pagination.total }} productos &middot; toca uno para contarlo
+      </span>
+      <span class="text-body-secondary">
+        Página {{ pagination.page }}/{{ pagination.pages }}
+      </span>
+    </div>
+    <ul class="list-group list-group-flush">
+      {% for row in rows %}
+        {% include "product_counter/partials/free_item.html" %}
+      {% else %}
+        <li class="list-group-item border-0 text-center text-body-secondary py-5">
+          No hay productos para los filtros seleccionados.
+        </li>
+      {% endfor %}
+    </ul>
+    {% if pagination.pages > 1 %}
+      <div class="card-footer d-flex justify-content-between align-items-center small bg-body">
+        <span class="text-body-secondary d-none d-sm-inline">
+          {{ pagination.total }} productos
+        </span>
+        <div class="btn-group btn-group-sm ms-auto">
+          {% if pagination.has_prev %}
+            <a class="btn btn-outline-secondary"
+               href="{{ url_for('product_counter.free_inventory', page=pagination.prev_num, **query_args) }}">
+              Anterior
+            </a>
+          {% endif %}
+          {% if pagination.has_next %}
+            <a class="btn btn-outline-secondary"
+               href="{{ url_for('product_counter.free_inventory', page=pagination.next_num, **query_args) }}">
+              Siguiente
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{# Modal de detalle del producto #}
+<div class="modal fade" id="pc-detail-modal" tabindex="-1" aria-labelledby="pc-detail-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h2 class="modal-title small fw-semibold text-body-secondary mb-0" id="pc-detail-title">Detalle del producto</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body" id="pc-detail-body"
+           hx-on::after-swap="bootstrap.Modal.getOrCreateInstance(document.getElementById('pc-detail-modal')).show()">
+        <div class="text-center text-body-secondary py-4">Cargando...</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block page_footer %}
+  {% include "product_counter/partials/page_footer.html" %}
+{% endblock %}

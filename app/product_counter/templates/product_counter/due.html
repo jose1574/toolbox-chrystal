@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block title %}Productos por contar - Contador de Productos - Toolbox{% endblock %}
+
+{% block page_header %}
+  {% set breadcrumb_items = [
+    {"label": "Inicio", "url": url_for("main.index")},
+    {"label": "Inventario", "url": url_for("inventory.index")},
+    {"label": "Contador de productos", "url": url_for("product_counter.panel")},
+    {"label": "Por contar", "url": None}
+  ] %}
+  {% include "product_counter/partials/page_header.html" %}
+{% endblock %}
+
+{% block content %}
+<style>
+  .pc-title { font-size: 1.35rem; }
+  @media (min-width: 768px) { .pc-title { font-size: 1.75rem; } }
+  .pc-item {
+    font-size: .85rem;
+    line-height: 1.25;
+    min-height: 44px;
+    transition: background-color .12s ease;
+  }
+  .pc-item:hover, .pc-item:focus-visible { background-color: var(--bs-tertiary-bg); }
+  @media (min-width: 768px) { .pc-item { font-size: .9rem; min-height: 48px; } }
+  .pc-due-main { min-width: 0; width: 100%; }
+  .pc-due-side { width: 100%; }
+  @media (min-width: 768px) {
+    .pc-due-main { width: auto; flex: 1; }
+    .pc-due-side { width: auto; }
+  }
+  .pc-stat-card { border-left: 3px solid transparent; }
+</style>
+
+<div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 gap-md-3 mb-3">
+    <div>
+      <h1 class="fw-semibold text-body mb-1 pc-title">Productos por contar</h1>
+      <p class="text-body-secondary mb-0">
+        Cada producto vuelve a estar en esta lista cuando pasa su frecuencia
+        de conteo desde su último registro.
+      </p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      {% if is_supervisor %}
+        <a href="{{ url_for('product_counter.settings') }}#frequency" class="btn btn-outline-secondary btn-sm">
+          Cambiar frecuencia
+        </a>
+      {% endif %}
+      <a href="{{ url_for('product_counter.panel') }}" class="btn btn-outline-secondary btn-sm">Volver al panel</a>
+    </div>
+  </div>
+
+  {# ===== Resumen por estado ===== #}
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-lg-3">
+      <a href="{{ url_for('product_counter.due', status='due') }}" class="text-decoration-none">
+        <div class="card h-100 border-secondary-subtle bg-body shadow-sm pc-stat-card" style="border-left-color: var(--bs-danger);">
+          <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center gap-2">
+            <span class="small text-body-secondary text-truncate">Por contar</span>
+            <span class="fw-semibold text-danger mb-0">{{ stats.due_total }}</span>
+          </div>
+        </div>
+      </a>
+    </div>
+    <div class="col-6 col-lg-3">
+      <a href="{{ url_for('product_counter.due', status='due') }}" class="text-decoration-none">
+        <div class="card h-100 border-secondary-subtle bg-body shadow-sm pc-stat-card" style="border-left-color: var(--bs-warning);">
+          <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center gap-2">
+            <span class="small text-body-secondary text-truncate">Nunca contados</span>
+            <span class="fw-semibold text-warning mb-0">{{ stats.never }}</span>
+          </div>
+        </div>
+      </a>
+    </div>
+    <div class="col-6 col-lg-3">
+      <a href="{{ url_for('product_counter.due', status='soon') }}" class="text-decoration-none">
+        <div class="card h-100 border-secondary-subtle bg-body shadow-sm pc-stat-card" style="border-left-color: var(--bs-info);">
+          <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center gap-2">
+            <span class="small text-body-secondary text-truncate">Cercanos ({{ due_soon_days }} días)</span>
+            <span class="fw-semibold text-info mb-0">{{ stats.soon }}</span>
+          </div>
+        </div>
+      </a>
+    </div>
+    <div class="col-6 col-lg-3">
+      <a href="{{ url_for('product_counter.due', status='ok') }}" class="text-decoration-none">
+        <div class="card h-100 border-secondary-subtle bg-body shadow-sm pc-stat-card" style="border-left-color: var(--bs-success);">
+          <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center gap-2">
+            <span class="small text-body-secondary text-truncate">Al día</span>
+            <span class="fw-semibold text-success mb-0">{{ stats.ok }}</span>
+          </div>
+        </div>
+      </a>
+    </div>
+  </div>
+
+  {# ===== Filtros ===== #}
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+    <ul class="nav nav-pills flex-wrap gap-1">
+      {% for code, label in due_filters.items() %}
+        <li class="nav-item">
+          <a class="nav-link py-1 px-3 {% if status_filter == code %}active{% endif %}"
+             href="{{ url_for('product_counter.due', status=code, q=search) }}">{{ label }}</a>
+        </li>
+      {% endfor %}
+    </ul>
+    <form method="get" class="d-flex gap-2">
+      <input type="hidden" name="status" value="{{ status_filter }}">
+      <div class="input-group input-group-sm">
+        <input type="text" class="form-control" name="q" value="{{ search }}"
+               placeholder="Buscar por nombre o código..." aria-label="Buscar producto">
+        <button type="submit" class="btn btn-outline-primary">Buscar</button>
+        {% if search %}
+          <a href="{{ url_for('product_counter.due', status=status_filter) }}" class="btn btn-outline-secondary">Limpiar</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  {# ===== Lista ===== #}
+  <div class="card border border-secondary-subtle bg-body shadow-sm">
+    <div class="card-header bg-body d-flex justify-content-between align-items-center small flex-wrap gap-2">
+      <span class="text-body-secondary">
+        {{ stats.total }} producto(s) ·
+        Frecuencia global <strong>{{ frequency_label }} ({{ stats.frequency_days }} días)</strong>
+        {% if stats.has_overrides %}
+          &middot;
+          <span class="badge text-bg-primary-subtle text-primary-emphasis border">
+            {{ stats.dept_overrides }} depto · {{ stats.product_overrides }} producto(s) con excepción
+          </span>
+        {% endif %}
+      </span>
+      <span class="text-body-secondary">Página {{ stats.page }} de {{ stats.pages }}</span>
+    </div>
+    <ul class="list-group list-group-flush">
+      {% for row in rows %}
+        <li class="list-group-item border-0 border-bottom bg-body px-0 py-0">
+          <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center gap-2 px-3 py-2 pc-item">
+            <div class="pc-due-main d-flex flex-column">
+              <span class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="fw-semibold text-truncate">{{ row.description }}</span>
+                <span class="badge text-bg-dark text-nowrap">{{ row.code }}</span>
+                <span class="badge text-bg-secondary-subtle text-secondary-emphasis border text-nowrap"
+                      title="Frecuencia de reconteo aplicada ({{ row.frequency_days }} días)">
+                  {{ row.frequency_label }}
+                </span>
+                {% if row.override == "product" %}
+                  <span class="badge text-bg-primary text-nowrap" title="Excepción por producto">Excepción producto</span>
+                {% elif row.override == "department" %}
+                  <span class="badge text-bg-secondary text-nowrap" title="Excepción por departamento">Excepción depto</span>
+                {% endif %}
+                {% if row.status == "never" %}
+                  <span class="badge text-bg-warning text-dark">Nunca contado</span>
+                {% elif row.status == "overdue" %}
+                  <span class="badge text-bg-danger">Vencido</span>
+                {% elif row.status == "soon" %}
+                  <span class="badge text-bg-info text-dark">Por vencer</span>
+                {% else %}
+                  <span class="badge text-bg-success">Al día</span>
+                {% endif %}
+              </span>
+              <span class="small text-body-secondary text-truncate">
+                {% if row.last_count %}
+                  Último conteo: {{ row.last_count.strftime("%d/%m/%Y") }}
+                  &middot; Vence: {{ row.due_date.strftime("%d/%m/%Y") }}
+                {% else %}
+                  Sin conteos registrados &middot; Vence: inmediato
+                {% endif %}
+              </span>
+            </div>
+            <div class="d-flex align-items-center gap-2 pc-due-side text-nowrap">
+              {% if row.status == "never" %}
+                <span class="small fw-semibold text-warning-emphasis">Contar ya</span>
+              {% elif row.days_left < 0 %}
+                <span class="small fw-semibold text-danger">Vencido hace {{ row.days_left|abs }} día(s)</span>
+              {% elif row.days_left <= 7 %}
+                <span class="small fw-semibold text-info-emphasis">Vence en {{ row.days_left }} día(s)</span>
+              {% else %}
+                <span class="small text-body-secondary">Vence en {{ row.days_left }} días</span>
+              {% endif %}
+            </div>
+          </div>
+        </li>
+      {% else %}
+        <li class="list-group-item border-0 text-center text-body-secondary py-5">
+          <h5 class="fw-semibold text-body">Sin productos</h5>
+          <p class="mb-0">
+            {% if search %}
+              Ningún producto coincide con "{{ search }}".
+            {% else %}
+              No hay productos en este estado de conteo.
+            {% endif %}
+          </p>
+        </li>
+      {% endfor %}
+    </ul>
+    {% if stats.pages > 1 %}
+      <div class="card-footer bg-body d-flex justify-content-between align-items-center small">
+        <span class="text-body-secondary">Página {{ stats.page }} de {{ stats.pages }}</span>
+        <div class="btn-group btn-group-sm">
+          {% if stats.page > 1 %}
+            <a class="btn btn-outline-secondary"
+               href="{{ url_for('product_counter.due', status=status_filter, q=search, page=stats.page - 1) }}">Anterior</a>
+          {% endif %}
+          {% if stats.page < stats.pages %}
+            <a class="btn btn-outline-secondary"
+               href="{{ url_for('product_counter.due', status=status_filter, q=search, page=stats.page + 1) }}">Siguiente</a>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block page_footer %}{% include "product_counter/partials/page_footer.html" %}{% endblock %}

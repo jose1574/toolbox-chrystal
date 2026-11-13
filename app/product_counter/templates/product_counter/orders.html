@@ -1,0 +1,311 @@
+{% extends "base.html" %}
+{% block title %}Órdenes de inventario - Contador de Productos - Toolbox{% endblock %}
+
+{% block page_header %}
+  {% set breadcrumb_items = [
+    {"label": "Inicio", "url": url_for("main.index")},
+    {"label": "Inventario", "url": url_for("inventory.index")},
+    {"label": "Contador de productos", "url": url_for("product_counter.panel")},
+    {"label": "Órdenes de inventario", "url": None}
+  ] %}
+  {% include "product_counter/partials/page_header.html" %}
+{% endblock %}
+
+{% block content %}
+<style>
+  .pc-title { font-size: 1.35rem; }
+  @media (min-width: 768px) { .pc-title { font-size: 1.75rem; } }
+  .pc-item {
+    font-size: .85rem;
+    line-height: 1.25;
+    min-height: 44px;
+    transition: background-color .12s ease;
+  }
+  .pc-item:hover, .pc-item:focus-visible { background-color: var(--bs-tertiary-bg); }
+  @media (min-width: 768px) { .pc-item { font-size: .9rem; min-height: 50px; } }
+  .pc-order-main { min-width: 0; width: 100%; }
+  .pc-order-side { width: 100%; }
+  @media (min-width: 768px) {
+    .pc-order-main { width: auto; flex: 1; }
+    .pc-order-side { width: auto; }
+  }
+  .pc-progress { height: .4rem; }
+</style>
+
+<div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 gap-md-3 mb-3">
+    <div>
+      <h1 class="fw-semibold text-body mb-1 pc-title">Órdenes de inventario</h1>
+      <p class="text-body-secondary mb-0">
+        {% if is_supervisor_page %}
+          Crea órdenes, asígnalas y da seguimiento a los conteos del equipo.
+        {% else %}
+          Aquí encuentras tus asignaciones y las órdenes donde colaboras.
+        {% endif %}
+      </p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{{ url_for('product_counter.conflicts') }}" class="btn btn-outline-warning btn-sm">
+        <svg width="14" height="14" class="me-1" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20"><path d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"/></svg>
+        Conflictos
+      </a>
+      {% if is_supervisor_page %}
+        <button class="btn btn-success btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#new-order"
+                aria-expanded="false" aria-controls="new-order">
+          + Nueva orden
+        </button>
+      {% endif %}
+    </div>
+  </div>
+
+  {# ===== Crear orden (solo supervisor) ===== #}
+  {% if is_supervisor_page %}
+    <div class="collapse mb-3" id="new-order">
+      <div class="card border border-secondary-subtle bg-body shadow-sm">
+        <div class="card-body">
+          <h5 class="fw-semibold mb-3">Crear orden de inventario</h5>
+          <form method="post" action="{{ url_for('product_counter.order_create') }}">
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <label class="form-label small fw-semibold" for="o-name">Nombre</label>
+                <input type="text" class="form-control" id="o-name" name="name" required
+                       placeholder="Ej: Conteo pasillo ferretería">
+              </div>
+              <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label small fw-semibold" for="o-store">Depósito</label>
+                <select class="form-select" id="o-store" name="store_code" required>
+                  {% for s in stores %}
+                    <option value="{{ s.code }}">{{ s.code }} — {{ s.description }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label small fw-semibold" for="o-assigned">Asignar a</label>
+                <select class="form-select" id="o-assigned" name="assigned_to" required>
+                  {% for u in assignable_users %}
+                    <option value="{{ u.code }}">{{ u.code }} — {{ u.description }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label small fw-semibold" for="o-collab">Colaboradores (opcional)</label>
+                <select class="form-select" id="o-collab" name="collaborators" multiple size="3">
+                  {% for u in assignable_users %}
+                    <option value="{{ u.code }}">{{ u.code }} — {{ u.description }}</option>
+                  {% endfor %}
+                </select>
+                <div class="form-text">Mantén Ctrl/Cmd para elegir varios.</div>
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-semibold" for="order-product-search">Buscar y seleccionar productos</label>
+                <input class="form-control form-control-sm mb-2" id="order-product-search" type="search"
+                       placeholder="Buscar por nombre, código o referencia..."
+                       hx-get="{{ url_for('product_counter.order_product_search') }}"
+                       hx-trigger="keyup changed delay:250ms, search"
+                       hx-include="#order-product-department"
+                       hx-target="#order-product-results" hx-swap="innerHTML">
+                <select class="form-select form-select-sm mb-2" id="order-product-department"
+                        name="department"
+                        hx-get="{{ url_for('product_counter.order_product_search') }}"
+                        hx-trigger="change" hx-include="#order-product-search"
+                        hx-target="#order-product-results" hx-swap="innerHTML">
+                  <option value="">Todos los departamentos</option>
+                  {% for d in departments %}<option value="{{ d.code }}">{{ d.description }}</option>{% endfor %}
+                </select>
+                <div id="order-product-results">
+                  {% include "product_counter/partials/order_product_results.html" %}
+                </div>
+                <input type="hidden" name="products" id="order-product-codes" required>
+                <div class="d-flex justify-content-between small text-body-secondary mt-2 flex-wrap gap-2">
+                  <span><strong id="order-product-count">0</strong> productos seleccionados</span>
+                  <button type="button" class="btn btn-link btn-sm p-0" id="order-product-clear">Limpiar selección</button>
+                </div>
+                <div id="order-product-selected" class="d-flex flex-wrap gap-1 mt-2"></div>
+              </div>
+            </div>
+            <div class="mt-3 d-flex gap-2">
+              <button type="submit" class="btn btn-success">Crear orden</button>
+              <button type="button" class="btn btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#new-order">Cancelar</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  {# ===== Filtros (mismo estilo que inventario libre) ===== #}
+  <form method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-12 col-md-5">
+      <label class="form-label small fw-semibold text-uppercase text-body-secondary" for="f-q">Buscar</label>
+      <div class="input-group input-group-sm">
+        <input type="text" class="form-control" id="f-q" name="q"
+               value="{{ search }}" placeholder="Nombre o código de la orden...">
+        <button type="submit" class="btn btn-outline-primary">Filtrar</button>
+      </div>
+    </div>
+    {% if not is_supervisor_page %}
+      <div class="col-6 col-md-3">
+        <label class="form-label small fw-semibold text-uppercase text-body-secondary d-block mb-1">Ver</label>
+        <div class="btn-group btn-group-sm w-100" role="group" aria-label="Órdenes visibles">
+          <a class="btn {% if not view_all %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+             href="{{ url_for('product_counter.orders', view='mine', status=status_filter, q=search) }}">Mis órdenes</a>
+          <a class="btn {% if view_all %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+             href="{{ url_for('product_counter.orders', view='all', status=status_filter, q=search) }}">Disponibles</a>
+        </div>
+      </div>
+    {% endif %}
+    <div class="col-12 {{ 'col-md-4' if is_supervisor_page else 'col-md-4' }}">
+      <label class="form-label small fw-semibold text-uppercase text-body-secondary d-block mb-1">Estado</label>
+      <div class="btn-group btn-group-sm w-100 flex-wrap" role="group" aria-label="Estado de la orden">
+        <a class="btn {% if not status_filter %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+           href="{{ url_for('product_counter.orders', view='all' if view_all else 'mine', q=search) }}">Todas</a>
+        {% for code, label in order_statuses.items() %}
+          <a class="btn {% if status_filter == code %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+             href="{{ url_for('product_counter.orders', status=code, view='all' if view_all else 'mine', q=search) }}">{{ label }}</a>
+        {% endfor %}
+      </div>
+    </div>
+    {% if status_filter or search or view_all %}
+      <div class="col-12 d-flex align-items-center">
+        <a href="{{ url_for('product_counter.orders') }}" class="btn btn-link btn-sm px-0">Limpiar filtros</a>
+      </div>
+    {% endif %}
+  </form>
+
+  {# ===== Lista compacta (mismo diseño que inventario libre) ===== #}
+  <div class="card border border-secondary-subtle bg-body shadow-sm">
+    <div class="card-header bg-body d-flex justify-content-between align-items-center small">
+      <span class="text-body-secondary">
+        {{ orders_list|length }} orden(es) &middot; toca una para abrirla
+      </span>
+      {% if is_supervisor_page %}
+        <span class="text-body-secondary">Período {{ period.name }}</span>
+      {% endif %}
+    </div>
+    <ul class="list-group list-group-flush">
+      {% for entry in orders_list %}
+        {% set o = entry.order %}
+        <li class="list-group-item border-0 border-bottom bg-body px-0 py-0">
+          <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center gap-2 px-3 py-2 pc-item">
+            <a class="pc-order-main text-decoration-none text-body d-flex flex-column"
+               href="{{ url_for('product_counter.order_detail', order_id=o.id) }}">
+              <span class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="fw-semibold text-truncate">{{ o.name }}</span>
+                <span class="badge text-bg-dark text-nowrap">{{ o.code }}</span>
+                {% if o.status == "PENDING" %}
+                  <span class="badge text-bg-secondary">Pendiente</span>
+                {% elif o.status == "IN_PROGRESS" %}
+                  <span class="badge text-bg-primary">En curso</span>
+                {% elif o.status == "SUBMITTED" %}
+                  <span class="badge text-bg-info">Por revisar</span>
+                {% elif o.status == "COMPLETED" %}
+                  <span class="badge text-bg-success">Completada</span>
+                {% endif %}
+                {% if entry.open_conflicts %}
+                  <span class="badge text-bg-warning">{{ entry.open_conflicts }} conflicto(s)</span>
+                {% endif %}
+                {% if entry.can_join %}
+                  <span class="badge text-bg-success-subtle text-success-emphasis border">Disponible</span>
+                {% endif %}
+              </span>
+              <span class="small text-body-secondary text-truncate">
+                {% for s in stores %}{% if s.code == o.store_code %}{{ s.description }}{% endif %}{% endfor %}
+                &middot; Asignada a {{ o.assigned_to }}
+                &middot; Creada {{ o.created_at.strftime("%d/%m/%Y") }}
+              </span>
+            </a>
+            <div class="d-flex align-items-center gap-2 flex-shrink-0 text-nowrap pc-order-side">
+              <div class="flex-grow-1" style="min-width: 90px;">
+                <div class="d-flex justify-content-between small text-body-secondary mb-1">
+                  <span>{{ entry.counted_items }}/{{ entry.total_items }}</span>
+                  <span>{{ (entry.counted_items * 100 // entry.total_items) if entry.total_items else 0 }}%</span>
+                </div>
+                <div class="progress pc-progress">
+                  <div class="progress-bar {% if entry.counted_items == entry.total_items and entry.total_items %}bg-success{% else %}bg-primary{% endif %}"
+                       style="width: {{ (entry.counted_items * 100 // entry.total_items) if entry.total_items else 0 }}%"></div>
+                </div>
+              </div>
+              <a href="{{ url_for('product_counter.order_detail', order_id=o.id) }}"
+                 class="btn {% if entry.can_join %}btn-primary{% else %}btn-outline-primary{% endif %} btn-sm text-nowrap">
+                {{ "Colaborar" if entry.can_join else "Abrir" }}
+              </a>
+            </div>
+          </div>
+        </li>
+      {% else %}
+        <li class="list-group-item border-0 text-center text-body-secondary py-5">
+          <h5 class="fw-semibold text-body">Sin órdenes</h5>
+          <p class="mb-0">
+            {% if is_supervisor_page %}
+              Crea la primera orden con el botón "+ Nueva orden".
+            {% else %}
+              Aún no tienes órdenes asignadas ni colaboraciones.
+            {% endif %}
+          </p>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+
+<script>
+(() => {
+  const selected = new Map();
+  const list = document.getElementById("order-product-selected");
+  const codes = document.getElementById("order-product-codes");
+  const count = document.getElementById("order-product-count");
+  const results = document.getElementById("order-product-results");
+  if (!list || !codes || !results) return;
+
+  const render = () => {
+    codes.value = [...selected.keys()].join("\n");
+    count.textContent = selected.size;
+    list.innerHTML = "";
+    for (const [code, name] of selected) {
+      const chip = document.createElement("span");
+      chip.className = "badge text-bg-primary-subtle text-primary-emphasis border";
+      chip.textContent = `${name} · ${code}`;
+      list.appendChild(chip);
+    }
+    results.querySelectorAll(".order-product-option").forEach((input) => {
+      input.checked = selected.has(input.value);
+    });
+  };
+
+  document.addEventListener("change", (event) => {
+    const input = event.target.closest(".order-product-option");
+    if (!input) return;
+    if (input.checked) selected.set(input.value, input.dataset.name || input.value);
+    else selected.delete(input.value);
+    render();
+  });
+  document.body.addEventListener("htmx:afterSwap", (event) => {
+    if (event.detail.target === results) render();
+  });
+  document.getElementById("order-product-clear")?.addEventListener("click", () => {
+    selected.clear();
+    render();
+  });
+  document.querySelector("#new-order form")?.addEventListener("submit", (event) => {
+    if (!selected.size) {
+      event.preventDefault();
+      alert("Selecciona al menos un producto para la orden.");
+    }
+  });
+
+  // Abrir el formulario de nueva orden cuando se llega con #new-order
+  const openNewOrder = () => {
+    if (location.hash !== "#new-order") return;
+    const panel = document.getElementById("new-order");
+    if (!panel || typeof bootstrap === "undefined") return;
+    bootstrap.Collapse.getOrCreateInstance(panel).show();
+  };
+  if (document.readyState === "complete") openNewOrder();
+  else window.addEventListener("load", openNewOrder);
+})();
+</script>
+{% endblock %}
+
+{% block page_footer %}
+  {% include "product_counter/partials/page_footer.html" %}
+{% endblock %}

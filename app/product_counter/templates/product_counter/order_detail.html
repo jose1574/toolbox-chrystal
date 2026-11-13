@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}{{ order.code }} - Contador de Productos - Toolbox{% endblock %}
+
+{% block page_header %}
+  {% set breadcrumb_items = [
+    {"label": "Inicio", "url": url_for("main.index")},
+    {"label": "Inventario", "url": url_for("inventory.index")},
+    {"label": "Contador de productos", "url": url_for("product_counter.panel")},
+    {"label": "Órdenes", "url": url_for("product_counter.orders")},
+    {"label": order.code, "url": None}
+  ] %}
+  {% include "product_counter/partials/page_header.html" %}
+{% endblock %}
+
+{% block content %}
+<style>
+  .pc-table thead th { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
+  .pc-table tbody td { vertical-align: middle; }
+  .pc-title { font-size: 1.35rem; }
+  @media (min-width: 768px) { .pc-title { font-size: 1.75rem; } }
+</style>
+
+<div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
+  {# Encabezado #}
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+    <div>
+      <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+        <span class="badge text-bg-dark">{{ order.code }}</span>
+        {% if order.status == "PENDING" %}
+          <span class="badge text-bg-secondary">Pendiente</span>
+        {% elif order.status == "IN_PROGRESS" %}
+          <span class="badge text-bg-primary">En curso</span>
+        {% elif order.status == "SUBMITTED" %}
+          <span class="badge text-bg-info">Por revisar</span>
+        {% elif order.status == "COMPLETED" %}
+          <span class="badge text-bg-success">Completada</span>
+        {% endif %}
+        <span class="badge text-bg-light border">{{ order_status_label }}</span>
+      </div>
+      <h1 class="fw-semibold text-body mb-1 pc-title">{{ order.name }}</h1>
+      <p class="text-body-secondary mb-0 small">
+        Depósito <strong>{{ store.description if store else order.store_code }}</strong>
+        &middot; Asignada a <strong>{{ order.assigned_to }}</strong>
+        &middot; Creada {{ order.created_at.strftime("%d/%m/%Y %H:%M") }}
+      </p>
+    </div>
+    {% if can_join %}
+      <form method="post" action="{{ url_for('product_counter.order_join', order_id=order.id) }}" class="m-0">
+        <button type="submit" class="btn btn-primary btn-sm">Unirme y colaborar</button>
+      </form>
+    {% elif order.status in ("PENDING", "IN_PROGRESS") %}
+      <form method="post" action="{{ url_for('product_counter.order_submit', order_id=order.id) }}"
+            class="m-0"
+            onsubmit="return confirm('Se enviará la orden al supervisor con las operaciones de ajuste pendientes. ¿Continuar?');">
+        <button type="submit" class="btn btn-success btn-sm" {% if not ready_to_submit %}disabled{% endif %}>
+          Enviar al supervisor
+        </button>
+      </form>
+    {% endif %}
+  </div>
+
+  {% if not ready_to_submit and order.status in ("PENDING", "IN_PROGRESS") %}
+    <div class="alert alert-secondary py-2 small d-flex align-items-center gap-2" role="alert">
+      <svg width="16" height="16" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
+      {{ submit_reason }}
+    </div>
+  {% endif %}
+
+  <div class="row g-3 mb-3">
+    {# Colaboradores #}
+    <div class="col-12 col-lg-6">
+      <div class="card border border-secondary-subtle bg-body shadow-sm h-100">
+        <div class="card-body">
+          <h6 class="fw-semibold text-body mb-2">Colaboradores</h6>
+          <div class="d-flex flex-wrap gap-1 mb-2">
+            <span class="badge text-bg-primary">{{ order.assigned_to }} (asignatario)</span>
+            {% for c in collaborators %}
+              <span class="badge text-bg-light border">{{ c.code }} — {{ c.description }}</span>
+            {% else %}
+              <span class="small text-body-secondary">Sin colaboradores.</span>
+            {% endfor %}
+          </div>
+          {% if can_manage and order.status in ("PENDING", "IN_PROGRESS") %}
+            <form method="post" action="{{ url_for('product_counter.order_add_collaborator', order_id=order.id) }}"
+                  class="d-flex gap-2 mt-1">
+              <select class="form-select form-select-sm" name="collaborator" required>
+                <option value="" selected disabled>Elegir usuario...</option>
+                {% for u in assignable_users %}
+                  <option value="{{ u.code }}">{{ u.code }} — {{ u.description }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn btn-outline-primary btn-sm text-nowrap">Agregar</button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    {# Agregar productos (solo supervisor) #}
+    {% if can_manage and order.status in ("PENDING", "IN_PROGRESS") %}
+      <div class="col-12 col-lg-6">
+        <div class="card border border-secondary-subtle bg-body shadow-sm h-100">
+          <div class="card-body">
+            <h6 class="fw-semibold text-body mb-2">Agregar productos</h6>
+            <form method="post" action="{{ url_for('product_counter.order_add_products', order_id=order.id) }}">
+              <div class="d-flex gap-2">
+                <textarea class="form-control form-control-sm font-monospace" name="products" rows="2"
+                          required placeholder="Códigos separados por línea o coma"></textarea>
+                <button type="submit" class="btn btn-outline-primary btn-sm text-nowrap h-100">Agregar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  {# Tabla de conteo #}
+  <div class="card border border-secondary-subtle bg-body shadow-sm">
+    <div class="card-header bg-body d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span class="fw-semibold">Productos de la orden</span>
+      <span class="small text-body-secondary">
+        {% set counted_items = rows | map(attribute="item") | selectattr("status", "equalto", "COUNTED") | list | length %}
+        {{ counted_items }} / {{ rows|length }} contados
+      </span>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover pc-table mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Código</th>
+              <th scope="col">Producto</th>
+              <th scope="col" class="text-end d-none d-md-table-cell">Sistema</th>
+              <th scope="col">Contado</th>
+              <th scope="col" class="text-end d-none d-sm-table-cell">Diferencia</th>
+              <th scope="col">Estado</th>
+              <th scope="col" class="d-none d-lg-table-cell">Otros conteos</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              {% include "product_counter/partials/order_count_row.html" %}
+            {% else %}
+              <tr>
+                <td colspan="7" class="text-center text-body-secondary py-5">
+                  Esta orden no tiene productos.
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block page_footer %}
+  {% include "product_counter/partials/page_footer.html" %}
+{% endblock %}

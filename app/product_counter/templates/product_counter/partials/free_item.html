@@ -1,0 +1,21 @@
+{# Fila de lista del inventario libre: solo nombre del producto + estado.
+   Requiere: row (dict del servicio build_row).
+   Opcional: notice no aplica aquí; el usuario se toma de request/current_user. #}
+{% set item_user = request.args.get("user") or current_user.code %}
+<li id="{{ row.row_id }}" {% if oob is defined and oob %}hx-swap-oob="outerHTML"{% endif %}
+    class="list-group-item border-0 border-bottom bg-body px-0 py-0">
+  <button type="button"
+          class="d-flex w-100 align-items-center gap-2 text-start px-3 py-2 bg-body border-0 w-100 pc-item"
+          data-bs-toggle="modal" data-bs-target="#pc-detail-modal"
+          hx-get="{{ url_for('product_counter.free_inventory_product', product_code=row.product.code, user=item_user) }}"
+          hx-target="#pc-detail-body" hx-swap="innerHTML">
+    <span class="pc-item-name text-truncate">{{ row.product.description }}</span>
+    {% if row.counted_qty is not none %}
+      <span class="badge text-bg-success-subtle text-success-emphasis border border-success-subtle ms-auto text-nowrap">
+        {{ "%.2f"|format(row.counted_qty) }}
+      </span>
+    {% else %}
+      <span class="text-body-secondary ms-auto small" aria-label="Pendiente">&ndash;</span>
+    {% endif %}
+  </button>
+</li>

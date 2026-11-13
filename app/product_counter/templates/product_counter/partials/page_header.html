@@ -1,0 +1,28 @@
+{# Cabecera compartida del módulo: mensajes flash + breadcrumb + badge de rol.
+   Requiere: breadcrumb_items (lista de dicts con label/url), role_label #}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div class="px-3 px-md-4 px-lg-5 pt-3">
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category if category in ['primary','secondary','success','danger','warning','info'] else 'info' }} alert-dismissible fade show py-2" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+<div class="d-flex justify-content-between align-items-center gap-2 gap-md-3 flex-wrap px-3 px-md-4 px-lg-5 {% if messages %}pt-1{% else %}pt-4{% endif %}">
+  <nav aria-label="breadcrumb" class="small">
+    <ol class="breadcrumb mb-0 flex-wrap">
+      {% for item in breadcrumb_items %}
+        {% if item.url %}
+          <li class="breadcrumb-item"><a href="{{ item.url }}" class="text-decoration-none">{{ item.label }}</a></li>
+        {% else %}
+          <li class="breadcrumb-item active text-body-secondary" aria-current="page">{{ item.label }}</li>
+        {% endif %}
+      {% endfor %}
+    </ol>
+  </nav>
+  <span class="badge text-bg-dark border border-secondary-subtle px-3 py-2 fw-semibold">{{ role_label }}</span>
+</div>

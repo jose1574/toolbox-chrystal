@@ -1,0 +1,6 @@
+{# Respuesta HTMX tras guardar/quitar conteo del inventario libre.
+   Actualiza el contenido del modal (innerHTML) y, vía swap OOB,
+   la fila del producto dentro de la lista. #}
+{% include "product_counter/partials/free_detail.html" %}
+{% set oob = true %}
+{% include "product_counter/partials/free_item.html" %}
