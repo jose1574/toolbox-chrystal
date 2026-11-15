@@ -1,7 +1,8 @@
 import os
 import logging
+import uuid
 from flask_sqlalchemy import SQLAlchemy
-from flask import Flask, request, redirect, url_for, session, flash
+from flask import Flask, g, request, redirect, url_for, session, flash
 from flask_login import LoginManager, current_user
 from dotenv import load_dotenv
 from sqlalchemy import inspect, text
@@ -10,6 +11,27 @@ from logging.handlers import RotatingFileHandler
 
 
 db = SQLAlchemy()
+
+DEVICE_COOKIE_NAME = "toolbox_device_id"
+# 5 años: identifica de forma durable el navegador/dispositivo para preferencias
+# como la impresora seleccionada por reporte.
+DEVICE_COOKIE_MAX_AGE = 5 * 365 * 24 * 60 * 60
+
+
+def get_device_id():
+    """Devuelve el identificador del dispositivo (cookie persistente).
+
+    Si la petición actual aún no tiene cookie, genera un identificador nuevo y
+    lo deja en `g` para que `ensure_device_cookie` lo fije en la respuesta.
+    """
+    device_id = request.cookies.get(DEVICE_COOKIE_NAME)
+    if device_id:
+        return device_id
+    device_id = getattr(g, "device_id", None)
+    if not device_id:
+        device_id = uuid.uuid4().hex
+        g.device_id = device_id
+    return device_id
 
 
 def configure_production_logging(app):
@@ -130,6 +152,8 @@ def ensure_toolbox_schema_columns(inspector):
     if "purchase_review_new_product_items" in table_names:
         table_columns_sql["purchase_review_new_product_items"] = {
             "proposed_main_code": "ALTER TABLE toolbox.purchase_review_new_product_items ADD COLUMN proposed_main_code VARCHAR",
+            "proposed_image": "ALTER TABLE toolbox.purchase_review_new_product_items ADD COLUMN proposed_image BYTEA",
+            "proposed_image_type": "ALTER TABLE toolbox.purchase_review_new_product_items ADD COLUMN proposed_image_type VARCHAR",
         }
 
     added_columns = []
@@ -203,6 +227,19 @@ def create_app():
 
     app.config['SQLALCHEMY_DATABASE_URI'] = database_url
     app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'una_clave_secreta_muy_segura_dev_123')
+    app.config['MAX_CONTENT_LENGTH'] = 8 * 1024 * 1024
+    app.config['DISPATCH_PRINTER_HOST'] = os.getenv(
+        'DISPATCH_PRINTER_HOST', '192.168.33.78'
+    )
+    app.config['DISPATCH_PRINTER_PORT'] = int(
+        os.getenv('DISPATCH_PRINTER_PORT', '9100')
+    )
+    app.config['DISPATCH_PRINTER_WIDTH_DOTS'] = int(
+        os.getenv('DISPATCH_PRINTER_WIDTH_DOTS', '576')
+    )
+    app.config['DISPATCH_PRINTER_TIMEOUT'] = float(
+        os.getenv('DISPATCH_PRINTER_TIMEOUT', '5')
+    )
 
     login_manager = LoginManager(app)
     login_manager.login_view = 'auth.login'
@@ -245,10 +282,16 @@ def create_app():
             "shopping.provider_offer_list_excel_report",
             "shopping.provider_offer_items_add",
             "shopping.provider_offer_items_add_new_product",
+            "shopping.provider_offer_temp_image",
             "shopping.provider_offer_items_submit_review",
             "shopping.provider_offer_items_unit",
             "shopping.provider_offer_items_remove",
             "shopping.provider_offer_items_clear",
+            "shopping.provider_offer_drafts_hold",
+            "shopping.provider_offer_drafts_modal",
+            "shopping.provider_offer_draft_load",
+            "shopping.provider_offer_draft_delete",
+            "shopping.provider_offer_drafts_notes",
             "shopping.provider_purchases",
             "shopping.provider_inventory",
         }
@@ -259,8 +302,30 @@ def create_app():
             flash("Debes iniciar sesión como proveedor para acceder a esta sección.", "warning")
             return redirect(url_for("shopping.provider_login"))
 
+        if request.endpoint == "shopping.provider_new_product_image":
+            if session.get("provider_logged_in") and session.get("provider_username"):
+                return
+            if current_user.is_authenticated:
+                return
+            return redirect(url_for("auth.login", next=request.url))
+
         if not current_user.is_authenticated:
             return redirect(url_for("auth.login", next=request.url))
+
+    @app.after_request
+    def ensure_device_cookie(response):
+        """Fija la cookie persistente que identifica el dispositivo/navegador."""
+        if request.cookies.get(DEVICE_COOKIE_NAME):
+            return response
+        device_id = getattr(g, "device_id", None) or uuid.uuid4().hex
+        response.set_cookie(
+            DEVICE_COOKIE_NAME,
+            device_id,
+            max_age=DEVICE_COOKIE_MAX_AGE,
+            httponly=True,
+            samesite="Lax",
+        )
+        return response
 
 
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False 
@@ -289,6 +354,9 @@ def create_app():
     from app.document_manager import document_manager_bp
     from app.products_label import label_bp
     from app.product_counter import product_counter_bp
+    from app.sales import sales_bp
+    from app.printer_config import printer_config_bp
+    from app.settings_app import settings_app_bp
 
     app.register_blueprint(main_bp, url_prefix='/')
     app.register_blueprint(auth_bp, url_prefix='/auth')
@@ -301,6 +369,9 @@ def create_app():
     app.register_blueprint(document_manager_bp, url_prefix='/documents')
     app.register_blueprint(label_bp, url_prefix='/etiquetas')
     app.register_blueprint(product_counter_bp)
+    app.register_blueprint(sales_bp)
+    app.register_blueprint(printer_config_bp)
+    app.register_blueprint(settings_app_bp)
 
     return app
 

@@ -41,8 +41,84 @@ from app.models import (
   InventoryOperationReceptionDifference,
   ProductsCode,
   ProductsCounterHistory,
+  ProductPriceUpdateHistory,
   User,
 )
+
+
+def calculate_product_prices(minimum_price, adjustment_factor=1.20, invoice_factor=1.16):
+  minimum_price = float(minimum_price or 0)
+  adjustment_factor = float(adjustment_factor or 1.20)
+  invoice_factor = float(invoice_factor or 1.16)
+
+  higher_price = minimum_price * invoice_factor
+  offer_price = minimum_price * adjustment_factor
+  maximum_price = offer_price * invoice_factor
+
+  return {
+    "higher_price": higher_price,
+    "offer_price": offer_price,
+    "maximum_price": maximum_price,
+  }
+
+
+def update_product_prices(adjustment_factor, invoice_factor=1.16, updated_by=None):
+  adjustment_factor = float(adjustment_factor or 0)
+  invoice_factor = float(invoice_factor or 1.16)
+  if adjustment_factor <= 0:
+    raise ValueError("El factor de ajuste debe ser mayor que cero.")
+  if not updated_by:
+    raise ValueError("El usuario que realiza el ajuste es obligatorio.")
+
+  rows = ProductsUnit.query.filter(ProductsUnit.minimum_price.isnot(None)).all()
+  updated_count = 0
+
+  for unit in rows:
+    calculated_prices = calculate_product_prices(
+      unit.minimum_price,
+      adjustment_factor,
+      invoice_factor,
+    )
+    unit.higher_price = calculated_prices["higher_price"]
+    unit.offer_price = calculated_prices["offer_price"]
+    unit.maximum_price = calculated_prices["maximum_price"]
+    updated_count += 1
+
+  db.session.add(
+    ProductPriceUpdateHistory(
+      adjustment_factor=adjustment_factor,
+      invoice_factor=invoice_factor,
+      updated_product_count=updated_count,
+      updated_by=str(updated_by),
+    )
+  )
+  db.session.commit()
+  return updated_count
+
+
+def get_product_price_update_history(limit=20):
+  history_rows = (
+    db.session.query(ProductPriceUpdateHistory, User.description)
+    .outerjoin(User, ProductPriceUpdateHistory.updated_by == User.code)
+    .order_by(
+      ProductPriceUpdateHistory.created_at.desc(),
+      ProductPriceUpdateHistory.correlative.desc(),
+    )
+    .limit(limit)
+    .all()
+  )
+
+  return [
+    {
+      "created_at": history.created_at,
+      "updated_by": history.updated_by,
+      "user_name": user_name or history.updated_by,
+      "adjustment_factor": history.adjustment_factor,
+      "invoice_factor": history.invoice_factor,
+      "updated_product_count": history.updated_product_count,
+    }
+    for history, user_name in history_rows
+  ]
 
 
 def register_flow_step1(operation_correlative, user_code):
@@ -1151,39 +1227,28 @@ def register_flow_step1(operation_correlative, user_code):
 
 
 def register_flow_step2(operation_correlative, user_code):
-  conn = None
-  cursor = None
-  try:
-    conn = db.engine.raw_connection()
-    cursor = conn.cursor()
-    sql = """
+  result = db.session.execute(
+    text(
+      """
       UPDATE toolbox.inventory_operation_flow
-         SET current_status = %s,
-           checking_user = %s,
+         SET current_status = :checked_status,
+           checking_user = :user_code,
            checked_at = CURRENT_TIMESTAMP
-       WHERE operation_correlative = %s
-         AND current_status = %s
-    """
-    data = (
-      FLOW_RECOLLECTION_CHECKED,
-      user_code,
-      operation_correlative,
-      FLOW_RECOLLECTION_ISSUED,
-    )
-    cursor.execute(sql, data)
-    if cursor.rowcount != 1:
-      raise ValueError("La orden no esta en estado de recoleccion emitida.")
-    conn.commit()
-    return True
-  except Exception:
-    if conn:
-      conn.rollback()
-    raise
-  finally:
-    if cursor:
-      cursor.close()
-    if conn:
-      conn.close()
+       WHERE operation_correlative = :operation_correlative
+         AND current_status = :issued_status
+      """
+    ),
+    {
+      "checked_status": FLOW_RECOLLECTION_CHECKED,
+      "user_code": user_code,
+      "operation_correlative": operation_correlative,
+      "issued_status": FLOW_RECOLLECTION_ISSUED,
+    },
+  )
+  if result.rowcount != 1:
+    raise ValueError("La orden no esta en estado de recoleccion emitida.")
+  db.session.flush()
+  return True
 
 
 def register_flow_step3(operation_correlative, user_code):
@@ -3561,6 +3626,143 @@ def lock_packages_for_operation(operation_correlative):
   for package in packages:
     if not package.locked_at:
       package.locked_at = now
+  db.session.flush()
+
+
+def _lock_product_stock_rows(product_code, store_code):
+  return (
+    ProductsStock.query.filter(
+      func.upper(func.trim(ProductsStock.product_code)) == normalize_code(product_code),
+      func.upper(func.trim(ProductsStock.store)) == normalize_code(store_code),
+    )
+    .with_for_update()
+    .all()
+  )
+
+
+def _sort_stock_rows_for_committed(rows, preferred_location, for_release=False):
+  preferred = normalize_code(preferred_location)
+
+  def sort_key(row):
+    is_preferred = 0 if normalize_code(row.locations) == preferred else 1
+    if for_release:
+      capacity = float(row.committed_stock or 0)
+    else:
+      capacity = max(float(row.stock or 0) - float(row.committed_stock or 0), 0)
+    return (is_preferred, -capacity)
+
+  return sorted(rows, key=sort_key)
+
+
+def _increase_origin_committed_stock(product_code, store_code, quantity, preferred_location=None):
+  qty = float(quantity or 0)
+  if qty <= 1e-9:
+    return
+
+  rows = _lock_product_stock_rows(product_code, store_code)
+  if not rows:
+    raise ValueError(
+      f"No hay registro de stock para comprometer el producto {product_code} "
+      f"en el depósito {store_code}."
+    )
+
+  remaining = qty
+  ordered_rows = _sort_stock_rows_for_committed(rows, preferred_location, for_release=False)
+  for row in ordered_rows:
+    if remaining <= 1e-9:
+      break
+    available = max(float(row.stock or 0) - float(row.committed_stock or 0), 0)
+    if available <= 1e-9:
+      continue
+    take = min(available, remaining)
+    row.committed_stock = float(row.committed_stock or 0) + take
+    remaining -= take
+
+  if remaining > 1e-9:
+    target = ordered_rows[0]
+    target.committed_stock = float(target.committed_stock or 0) + remaining
+
+
+def _decrease_origin_committed_stock(product_code, store_code, quantity, preferred_location=None):
+  qty = float(quantity or 0)
+  if qty <= 1e-9:
+    return
+
+  rows = _lock_product_stock_rows(product_code, store_code)
+  if not rows:
+    return
+
+  remaining = qty
+  for row in _sort_stock_rows_for_committed(rows, preferred_location, for_release=True):
+    if remaining <= 1e-9:
+      break
+    current = max(float(row.committed_stock or 0), 0)
+    if current <= 1e-9:
+      continue
+    take = min(current, remaining)
+    row.committed_stock = current - take
+    remaining -= take
+
+
+def _get_checked_order_commit_items(order, use_original_checked_amount=False):
+  origin_store = normalize_code(order.store)
+  details = get_order_details(order.correlative)
+  differences = (
+    get_reception_difference_map(order.correlative) if use_original_checked_amount else {}
+  )
+  items = []
+  for detail in details:
+    product_code = normalize_code(detail.code_product)
+    if not product_code:
+      continue
+
+    if use_original_checked_amount:
+      difference = differences.get(detail.line)
+      quantity = float(
+        difference.original_amount if difference is not None else (detail.amount or 0)
+      )
+    else:
+      quantity = float(detail.amount or 0)
+
+    if quantity <= 1e-9:
+      continue
+
+    items.append(
+      {
+        "product_code": product_code,
+        "store": origin_store or normalize_code(detail.store),
+        "location": detail.locations or "00",
+        "quantity": quantity,
+      }
+    )
+  return items
+
+
+def commit_origin_stock_for_checked_order(order):
+  if not order:
+    raise ValueError("Orden no encontrada para comprometer stock.")
+
+  for item in _get_checked_order_commit_items(order, use_original_checked_amount=False):
+    _increase_origin_committed_stock(
+      item["product_code"],
+      item["store"],
+      item["quantity"],
+      item["location"],
+    )
+  db.session.flush()
+
+
+def release_origin_stock_for_received_order(order):
+  if not order:
+    raise ValueError("Orden no encontrada para liberar stock comprometido.")
+
+  for item in _get_checked_order_commit_items(order, use_original_checked_amount=True):
+    _decrease_origin_committed_stock(
+      item["product_code"],
+      item["store"],
+      item["quantity"],
+      item["location"],
+    )
   db.session.flush()
 
 

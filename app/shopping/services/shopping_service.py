@@ -1,3 +1,4 @@
+import base64
 from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from types import SimpleNamespace
@@ -10,6 +11,7 @@ from app.models import (
     Department,
     Mark,
     Product,
+    ProviderOfferDraft,
     PurchaseReviewList,
     PurchaseReviewListItem,
     PurchaseReviewNewProductItem,
@@ -680,27 +682,18 @@ def get_provider_catalog_products(
     only_provider_products=False,
     page=1,
     per_page=20,
+    sort_by='',
+    sort_dir='asc',
 ):
     query = (query or '').strip()
     reference = (reference or '').strip()
     mark_codes = [normalize_code(code) for code in (mark_codes or []) if normalize_code(code)]
     department_codes = [normalize_code(code) for code in (department_codes or []) if normalize_code(code)]
     provider_code = normalize_code(provider_code)
+    sort_by = (sort_by or '').strip()
+    sort_dir = 'desc' if sort_dir == 'desc' else 'asc'
     page = max(page or 1, 1)
     per_page = max(min(per_page or 20, 100), 1)
-
-    provider_last_cost_subquery = None
-    if provider_code:
-        provider_last_cost_subquery = (
-            db.session.query(ProductsProvider.unitary_cost)
-            .filter(
-                func.upper(func.trim(ProductsProvider.product_code)) == func.upper(func.trim(Product.code)),
-                func.upper(func.trim(ProductsProvider.provider_code)) == provider_code,
-            )
-            .order_by(ProductsProvider.emission_date.desc().nullslast(), ProductsProvider.line.desc())
-            .limit(1)
-            .scalar_subquery()
-        )
 
     product_query = (
         db.session.query(
@@ -709,27 +702,13 @@ def get_provider_catalog_products(
             Product.referenc.label('reference'),
             Department.description.label('department'),
             Mark.description.label('brand'),
-            func.coalesce(func.sum(ProductsStock.stock), 0).label('stock_total'),
             func.coalesce(ShoppingProductsParam.minimum_stock, 0).label('minimum_stock'),
             func.coalesce(ShoppingProductsParam.maximum_stock, 0).label('maximum_stock'),
         )
         .outerjoin(Department, Department.code == Product.department)
         .outerjoin(Mark, Mark.code == Product.mark)
-        .outerjoin(ProductsStock, ProductsStock.product_code == Product.code)
-        .outerjoin(
-            ShoppingProductsParam,
-            func.upper(func.trim(ShoppingProductsParam.code)) == func.upper(func.trim(Product.code)),
-        )
+        .outerjoin(ShoppingProductsParam, ShoppingProductsParam.code == Product.code)
         .filter(Product.status == '01')
-        .group_by(
-            Product.code,
-            Product.description,
-            Product.referenc,
-            Department.description,
-            Mark.description,
-            ShoppingProductsParam.minimum_stock,
-            ShoppingProductsParam.maximum_stock,
-        )
     )
 
     if query:
@@ -772,24 +751,16 @@ def get_provider_catalog_products(
         )
 
     if only_provider_products and provider_code:
-        product_query = product_query.filter(
-            db.session.query(ProductsProvider.line)
-            .filter(
-                func.upper(func.trim(ProductsProvider.product_code)) == func.upper(func.trim(Product.code)),
-                func.upper(func.trim(ProductsProvider.provider_code)) == provider_code,
-            )
-            .exists()
+        provider_product_codes = (
+            db.session.query(ProductsProvider.product_code)
+            .filter(func.upper(func.trim(ProductsProvider.provider_code)) == provider_code)
+            .distinct()
         )
+        product_query = product_query.filter(Product.code.in_(provider_product_codes))
 
-    product_query = product_query.order_by(Product.description.asc(), Product.code.asc())
-    total_products = product_query.count()
+    total_products = product_query.order_by(None).with_entities(func.count(Product.code)).scalar() or 0
 
-    if provider_last_cost_subquery is not None:
-        product_query = product_query.add_columns(
-            provider_last_cost_subquery.label('last_provider_cost')
-        )
-    else:
-        product_query = product_query.add_columns(literal(None).label('last_provider_cost'))
+    product_query = _apply_provider_catalog_order(product_query, sort_by, sort_dir, provider_code)
 
     total_pages = max((total_products + per_page - 1) // per_page, 1)
     page = min(page, total_pages)
@@ -797,6 +768,31 @@ def get_provider_catalog_products(
     rows = product_query.limit(per_page).offset((page - 1) * per_page).all()
     product_codes = [row.code for row in rows]
     catalog_units = _get_provider_catalog_units(product_codes, provider_code)
+    last_costs = _get_latest_provider_costs(product_codes, provider_code)
+
+    stock_stores = [
+        {
+            'code': row.code,
+            'description': row.description or row.code,
+        }
+        for row in Store.query.with_entities(Store.code, Store.description).order_by(Store.description.asc(), Store.code.asc()).all()
+    ]
+    stock_by_product = {code: {} for code in product_codes}
+
+    if product_codes:
+        stock_rows = (
+            db.session.query(
+                ProductsStock.product_code,
+                ProductsStock.store,
+                func.coalesce(func.sum(ProductsStock.stock), 0).label('stock_quantity'),
+            )
+            .filter(ProductsStock.product_code.in_(product_codes))
+            .group_by(ProductsStock.product_code, ProductsStock.store)
+            .all()
+        )
+        for stock_row in stock_rows:
+            stock_by_product.setdefault(stock_row.product_code, {})[stock_row.store] = float(stock_row.stock_quantity or 0)
+
     products = []
     for row in rows:
         unit = catalog_units.get(normalize_code(row.code))
@@ -804,10 +800,14 @@ def get_provider_catalog_products(
             unit['conversion_factor'] if unit else 1,
             unit['unit_type'] if unit else 0,
         )
-        stock_total = float(row.stock_total or 0) / units_per_main
+        raw_stock_by_store = stock_by_product.get(row.code, {})
+        stock_total = sum(raw_stock_by_store.values()) / units_per_main
         minimum_stock = float(row.minimum_stock or 0) / units_per_main
         maximum_stock = float(row.maximum_stock or 0) / units_per_main
-        replenishment_needed = max(0.0, maximum_stock - stock_total)
+        replenishment_needed = _calculate_replenishment_quantity(
+            stock_total, minimum_stock, maximum_stock
+        )
+        last_provider_cost = last_costs.get(normalize_code(row.code))
         products.append({
             'code': row.code,
             'name': row.name,
@@ -815,10 +815,14 @@ def get_provider_catalog_products(
             'brand': row.brand or '-',
             'reference': row.reference or '-',
             'stock_total': stock_total,
+            'stock_by_store': {
+                store_code: stock_value / units_per_main
+                for store_code, stock_value in raw_stock_by_store.items()
+            },
             'minimum_stock': minimum_stock,
             'maximum_stock': maximum_stock,
             'replenishment_needed': replenishment_needed,
-            'last_provider_cost': float(row.last_provider_cost) if row.last_provider_cost is not None else None,
+            'last_provider_cost': last_provider_cost,
             'unit_code': unit['unit_code'] if unit else '',
             'unit_description': unit['unit_description'] if unit else 'UND',
             'conversion_factor': unit['conversion_factor'] if unit else 1.0,
@@ -826,7 +830,173 @@ def get_provider_catalog_products(
             'unit_correlative': unit['unit_correlative'] if unit else None,
         })
 
-    return products, total_products, total_pages, page
+    return products, total_products, total_pages, page, stock_stores
+
+
+def _stock_aggregate_subquery(store_code=None):
+    stock_query = db.session.query(
+        ProductsStock.product_code.label('product_code'),
+        func.coalesce(func.sum(ProductsStock.stock), 0).label('stock_quantity'),
+    )
+    if store_code:
+        stock_query = stock_query.filter(ProductsStock.store == store_code)
+    return stock_query.group_by(ProductsStock.product_code).subquery()
+
+
+def _latest_provider_cost_subquery(provider_code):
+    return (
+        db.session.query(
+            ProductsProvider.product_code.label('product_code'),
+            ProductsProvider.unitary_cost.label('unitary_cost'),
+        )
+        .distinct(ProductsProvider.product_code)
+        .filter(func.upper(func.trim(ProductsProvider.provider_code)) == provider_code)
+        .order_by(
+            ProductsProvider.product_code,
+            ProductsProvider.emission_date.desc().nullslast(),
+            ProductsProvider.line.desc(),
+        )
+        .subquery()
+    )
+
+
+def _get_latest_provider_costs(product_codes, provider_code):
+    if not product_codes or not provider_code:
+        return {}
+
+    rows = (
+        db.session.query(
+            ProductsProvider.product_code,
+            ProductsProvider.unitary_cost,
+        )
+        .filter(
+            ProductsProvider.product_code.in_(product_codes),
+            func.upper(func.trim(ProductsProvider.provider_code)) == provider_code,
+        )
+        .order_by(
+            ProductsProvider.emission_date.desc().nullslast(),
+            ProductsProvider.line.desc(),
+        )
+        .all()
+    )
+    latest = {}
+    for row in rows:
+        latest.setdefault(
+            normalize_code(row.product_code),
+            float(row.unitary_cost) if row.unitary_cost is not None else None,
+        )
+    return latest
+
+
+def _catalog_units_per_main_expression(product_query, provider_code):
+    main_units = (
+        db.session.query(
+            ProductsUnit.product_code.label('product_code'),
+            ProductsUnit.conversion_factor.label('conversion_factor'),
+            ProductsUnit.unit_type.label('unit_type'),
+        )
+        .filter(ProductsUnit.main_unit.is_(True))
+        .distinct(ProductsUnit.product_code)
+        .order_by(ProductsUnit.product_code, ProductsUnit.correlative.desc())
+        .subquery()
+    )
+    product_query = product_query.outerjoin(main_units, main_units.c.product_code == Product.code)
+    conversion_factor = main_units.c.conversion_factor
+    unit_type = main_units.c.unit_type
+
+    if provider_code:
+        provider_units = (
+            db.session.query(
+                ProductsProvider.product_code.label('product_code'),
+                ProductsUnit.conversion_factor.label('conversion_factor'),
+                ProductsUnit.unit_type.label('unit_type'),
+            )
+            .outerjoin(ProductsUnit, ProductsUnit.correlative == ProductsProvider.unit)
+            .distinct(ProductsProvider.product_code)
+            .filter(func.upper(func.trim(ProductsProvider.provider_code)) == provider_code)
+            .order_by(
+                ProductsProvider.product_code,
+                ProductsProvider.emission_date.desc().nullslast(),
+                ProductsProvider.line.desc(),
+            )
+            .subquery()
+        )
+        product_query = product_query.outerjoin(provider_units, provider_units.c.product_code == Product.code)
+        conversion_factor = func.coalesce(provider_units.c.conversion_factor, main_units.c.conversion_factor)
+        unit_type = func.coalesce(provider_units.c.unit_type, main_units.c.unit_type)
+
+    factor = func.greatest(func.coalesce(conversion_factor, 1), 0.0001)
+    units_per_main = case(
+        (unit_type == 1, factor),
+        (unit_type == 2, literal(1.0) / factor),
+        else_=literal(1.0),
+    )
+    return product_query, units_per_main
+
+
+def _apply_provider_catalog_order(product_query, sort_by, sort_dir, provider_code=''):
+    descending = sort_dir == 'desc'
+
+    def ordered(expression):
+        return expression.desc().nullslast() if descending else expression.asc().nullsfirst()
+
+    unit_sort = sort_by in ('stock_total', 'replenish', 'minimum', 'maximum') or sort_by.startswith('stock:')
+    units_per_main = literal(1.0)
+    if unit_sort:
+        product_query, units_per_main = _catalog_units_per_main_expression(product_query, provider_code)
+
+    if sort_by.startswith('stock:'):
+        store_code = normalize_code(sort_by.split(':', 1)[1])
+        if store_code:
+            stock_sub = _stock_aggregate_subquery(store_code)
+            product_query = product_query.outerjoin(stock_sub, stock_sub.c.product_code == Product.code)
+            return product_query.order_by(
+                ordered(func.coalesce(stock_sub.c.stock_quantity, 0) / units_per_main),
+                Product.description.asc(),
+                Product.code.asc(),
+            )
+
+    if sort_by in ('stock_total', 'replenish'):
+        stock_sub = _stock_aggregate_subquery()
+        product_query = product_query.outerjoin(stock_sub, stock_sub.c.product_code == Product.code)
+        stock_expr = func.coalesce(stock_sub.c.stock_quantity, 0)
+        if sort_by == 'replenish':
+            stock_expr = func.greatest(
+                literal(0),
+                func.coalesce(ShoppingProductsParam.maximum_stock, 0) - stock_expr,
+            )
+        return product_query.order_by(
+            ordered(stock_expr / units_per_main),
+            Product.description.asc(),
+            Product.code.asc(),
+        )
+
+    if sort_by == 'last_cost' and provider_code:
+        cost_sub = _latest_provider_cost_subquery(provider_code)
+        product_query = product_query.outerjoin(cost_sub, cost_sub.c.product_code == Product.code)
+        return product_query.order_by(
+            ordered(cost_sub.c.unitary_cost),
+            Product.description.asc(),
+            Product.code.asc(),
+        )
+
+    sort_columns = {
+        'code_name': Product.description,
+        'department': Department.description,
+        'brand': Mark.description,
+        'reference': Product.referenc,
+        'minimum': func.coalesce(ShoppingProductsParam.minimum_stock, 0) / units_per_main,
+        'maximum': func.coalesce(ShoppingProductsParam.maximum_stock, 0) / units_per_main,
+    }
+    primary = sort_columns.get(sort_by)
+    if primary is None:
+        return product_query.order_by(Product.description.asc(), Product.code.asc())
+
+    return product_query.order_by(
+        ordered(primary),
+        Product.description.asc(),
+        Product.code.asc(),
+    )
 
 
 def _get_provider_catalog_units(product_codes, provider_code):
@@ -840,8 +1010,6 @@ def _get_provider_catalog_units(product_codes, provider_code):
             db.session.query(
                 ProductsProvider.product_code,
                 ProductsProvider.unit,
-                ProductsProvider.emission_date,
-                ProductsProvider.line,
                 ProductsUnit.correlative.label('unit_correlative'),
                 ProductsUnit.unit.label('unit_code'),
                 ProductsUnit.conversion_factor,
@@ -1084,6 +1252,7 @@ def get_provider_offer_products(provider_code, product_codes, product_unit_corre
             Product.description.label('name'),
             Product.referenc.label('reference'),
             func.coalesce(func.sum(ProductsStock.stock), 0).label('stock_total'),
+            func.coalesce(ShoppingProductsParam.minimum_stock, 0).label('minimum_stock'),
             func.coalesce(ShoppingProductsParam.maximum_stock, 0).label('maximum_stock'),
             last_cost_subquery.label('last_provider_cost'),
         )
@@ -1098,6 +1267,7 @@ def get_provider_offer_products(provider_code, product_codes, product_unit_corre
             Product.code,
             Product.description,
             Product.referenc,
+            ShoppingProductsParam.minimum_stock,
             ShoppingProductsParam.maximum_stock,
         )
         .all()
@@ -1185,8 +1355,11 @@ def get_provider_offer_products(provider_code, product_codes, product_unit_corre
                 selected_cost_unit_correlative = catalog_unit.get('unit_correlative')
 
         stock_total = float(row.stock_total or 0)
+        minimum_stock = float(row.minimum_stock or 0)
         maximum_stock = float(row.maximum_stock or 0)
-        suggested_quantity = max(0.0, maximum_stock - stock_total)
+        suggested_quantity = _calculate_replenishment_quantity(
+            stock_total, minimum_stock, maximum_stock
+        )
         products.append({
             'code': row.code,
             'name': row.name or row.code,
@@ -1215,9 +1388,31 @@ def get_provider_offer_products(provider_code, product_codes, product_unit_corre
     return products
 
 
+def _get_products_stock_totals(product_codes):
+    normalized_codes = [normalize_code(code) for code in product_codes if normalize_code(code)]
+    if not normalized_codes:
+        return {}
+
+    rows = (
+        db.session.query(
+            func.upper(func.trim(ProductsStock.product_code)).label('product_code'),
+            func.coalesce(func.sum(ProductsStock.stock), 0).label('stock_total'),
+        )
+        .filter(func.upper(func.trim(ProductsStock.product_code)).in_(normalized_codes))
+        .group_by(func.upper(func.trim(ProductsStock.product_code)))
+        .all()
+    )
+    return {row.product_code: float(row.stock_total or 0) for row in rows}
+
+
 def build_provider_offer_context(items, coin_symbol='$'):
     normalized_items = []
     total_amount = Decimal('0')
+    stock_totals = _get_products_stock_totals([
+        item.get('code')
+        for item in (items or [])
+        if (item.get('item_type') or 'catalog') != 'new_product'
+    ])
 
     for item in items or []:
         quantity = _to_decimal(item.get('quantity') or 0)
@@ -1241,6 +1436,11 @@ def build_provider_offer_context(items, coin_symbol='$'):
         discount_factor = Decimal('1') - (discount_percent / Decimal('100'))
         total_with_discount = _quantize_money(subtotal * discount_factor)
         total_amount += total_with_discount
+        stock_main = stock_totals.get(normalize_code(item.get('code')), 0.0) if item_type != 'new_product' else None
+        stock_total = (
+            None if stock_main is None
+            else (float(stock_main) / float(units_per_main) if units_per_main else float(stock_main))
+        )
 
         normalized_items.append({
             'item_id': item.get('item_id') or item.get('code') or '',
@@ -1249,6 +1449,7 @@ def build_provider_offer_context(items, coin_symbol='$'):
             'name': item.get('name') or item.get('code') or '-',
             'main_code': item.get('proposed_main_code') or item.get('code') or '',
             'reference': item.get('reference') or '-',
+            'stock_total': stock_total,
             'quantity': float(purchase_quantity),
             'unit': item.get('unit') or 'UND',
             'unit_code': item.get('unit_code') or '',
@@ -1263,6 +1464,9 @@ def build_provider_offer_context(items, coin_symbol='$'):
             'note': item.get('note') or '',
             'mark_name': item.get('mark_name') or '',
             'department_name': item.get('department_name') or '',
+            'has_image': bool(item.get('image_token')),
+            'image_token': item.get('image_token') or '',
+            'image_correlative': None,
         })
 
     return {
@@ -1272,6 +1476,163 @@ def build_provider_offer_context(items, coin_symbol='$'):
         'total_amount': float(_quantize_money(total_amount)),
         'coin_symbol': coin_symbol or '$',
     }
+
+
+def get_provider_offer_draft(provider_code, draft_correlative):
+    normalized_provider_code = normalize_code(provider_code)
+    if not normalized_provider_code:
+        return None
+
+    try:
+        correlative = int(draft_correlative)
+    except (TypeError, ValueError):
+        return None
+
+    return ProviderOfferDraft.query.filter_by(
+        correlative=correlative,
+        provider_code=normalized_provider_code,
+    ).first()
+
+
+def get_active_provider_offer_draft(provider_code):
+    normalized_provider_code = normalize_code(provider_code)
+    if not normalized_provider_code:
+        return None
+
+    return (
+        ProviderOfferDraft.query.filter_by(
+            provider_code=normalized_provider_code,
+            status='ACTIVE',
+        )
+        .order_by(
+            ProviderOfferDraft.updated_at.desc(),
+            ProviderOfferDraft.correlative.desc(),
+        )
+        .first()
+    )
+
+
+def save_provider_offer_draft(provider_code, draft_correlative, items, coin_code=None, provider_notes=None):
+    normalized_provider_code = normalize_code(provider_code)
+    if not normalized_provider_code:
+        return None
+
+    items = items or []
+    draft = None
+    if draft_correlative:
+        draft = get_provider_offer_draft(normalized_provider_code, draft_correlative)
+
+    if not items:
+        if draft is not None:
+            db.session.delete(draft)
+            db.session.commit()
+        return None
+
+    if draft is None:
+        draft = ProviderOfferDraft(
+            provider_code=normalized_provider_code,
+            status='ACTIVE',
+        )
+        db.session.add(draft)
+        db.session.flush()
+        draft.name = f'Lista #{draft.correlative}'
+
+    draft.items = items
+    draft.status = 'ACTIVE'
+    if coin_code:
+        draft.coin_code = coin_code
+    if provider_notes is not None:
+        draft.provider_notes = provider_notes
+    draft.updated_at = datetime.utcnow()
+    db.session.commit()
+    return draft
+
+
+def hold_provider_offer_draft(provider_code, draft_correlative, provider_notes=None):
+    draft = get_provider_offer_draft(provider_code, draft_correlative)
+    if draft is None:
+        return None
+
+    draft.status = 'ON_HOLD'
+    if provider_notes is not None:
+        draft.provider_notes = provider_notes
+    draft.updated_at = datetime.utcnow()
+    db.session.commit()
+    return draft
+
+
+def load_provider_offer_draft(provider_code, draft_correlative):
+    draft = get_provider_offer_draft(provider_code, draft_correlative)
+    if draft is None:
+        return None
+
+    draft.status = 'ACTIVE'
+    draft.updated_at = datetime.utcnow()
+    db.session.commit()
+    return draft
+
+
+def delete_provider_offer_draft(provider_code, draft_correlative):
+    draft = get_provider_offer_draft(provider_code, draft_correlative)
+    if draft is None:
+        return None
+
+    db.session.delete(draft)
+    db.session.commit()
+    return draft
+
+
+def update_provider_offer_draft_notes(provider_code, draft_correlative, notes):
+    draft = get_provider_offer_draft(provider_code, draft_correlative)
+    if draft is None:
+        return None
+
+    draft.provider_notes = notes
+    draft.updated_at = datetime.utcnow()
+    db.session.commit()
+    return draft
+
+
+def summarize_provider_offer_draft(draft, coin_symbol='$'):
+    items = draft.items or []
+    total_amount = Decimal('0')
+    for item in items:
+        quantity = _to_decimal(item.get('quantity') or 0)
+        unit_price = _to_decimal(item.get('unit_price') or 0)
+        discount_percent = _to_decimal(item.get('discount_percent') or 0)
+        discount_factor = Decimal('1') - (discount_percent / Decimal('100'))
+        total_amount += _quantize_money(quantity * unit_price * discount_factor)
+
+    return {
+        'correlative': draft.correlative,
+        'name': draft.name or f'Lista #{draft.correlative}',
+        'provider_notes': draft.provider_notes or '',
+        'status': draft.status or '',
+        'created_at': draft.created_at,
+        'updated_at': draft.updated_at,
+        'products_count': len(items),
+        'total_amount': float(_quantize_money(total_amount)),
+        'coin_symbol': coin_symbol or '$',
+    }
+
+
+def get_provider_on_hold_drafts(provider_code, coin_symbol='$'):
+    normalized_provider_code = normalize_code(provider_code)
+    if not normalized_provider_code:
+        return []
+
+    drafts = (
+        ProviderOfferDraft.query.filter_by(
+            provider_code=normalized_provider_code,
+            status='ON_HOLD',
+        )
+        .order_by(
+            ProviderOfferDraft.updated_at.desc(),
+            ProviderOfferDraft.correlative.desc(),
+        )
+        .all()
+    )
+    return [summarize_provider_offer_draft(draft, coin_symbol=coin_symbol) for draft in drafts]
 
 
 def _provider_review_status_meta(status):
@@ -1339,6 +1700,9 @@ def _build_provider_review_list_detail(review_list, coin_symbol='$'):
             'main_code': item.proposed_main_code or '',
             'mark_name': item.mark.description if item.mark else '',
             'department_name': item.department.description if item.department else '',
+            'has_image': bool(item.proposed_image_type),
+            'image_token': '',
+            'image_correlative': item.correlative if item.proposed_image_type else None,
         })
 
     status_label, status_badge_class = _provider_review_status_meta(review_list.status)
@@ -1496,10 +1860,52 @@ def get_provider_review_list_detail_context(provider_code, review_list_correlati
     return _build_provider_review_list_detail(review_list, coin_symbol=coin_symbol)
 
 
+def attach_review_list_pdf_images(review_list_detail):
+    items = (review_list_detail or {}).get('items') or []
+    correlatives = [
+        item.get('image_correlative')
+        for item in items
+        if item.get('has_image') and item.get('image_correlative')
+    ]
+    if not correlatives:
+        return review_list_detail
+
+    rows = (
+        db.session.query(
+            PurchaseReviewNewProductItem.correlative,
+            PurchaseReviewNewProductItem.proposed_image,
+            PurchaseReviewNewProductItem.proposed_image_type,
+        )
+        .filter(PurchaseReviewNewProductItem.correlative.in_(correlatives))
+        .all()
+    )
+    images = {}
+    for row in rows:
+        if not row.proposed_image:
+            continue
+        images[row.correlative] = {
+            'image_base64': base64.b64encode(bytes(row.proposed_image)).decode('ascii'),
+            'image_mime': row.proposed_image_type or 'image/jpeg',
+        }
+
+    for item in items:
+        image_data = images.get(item.get('image_correlative')) or {}
+        item['image_base64'] = image_data.get('image_base64', '')
+        item['image_mime'] = image_data.get('image_mime', '')
+
+    return review_list_detail
+
+
 def _units_per_main(conversion_factor, unit_type):
     factor = max(float(conversion_factor or 1), 0.0001)
     unit_type = int(unit_type or 0)
     return factor if unit_type == 1 else (1 / factor if unit_type == 2 else 1)
+
+
+def _calculate_replenishment_quantity(stock_total, minimum_stock, maximum_stock):
+    stock_total = float(stock_total or 0)
+    maximum_stock = float(maximum_stock or 0)
+    return max(0.0, maximum_stock - stock_total)
 
 
 def convert_unit_price(price, from_conversion_factor, from_unit_type, to_conversion_factor, to_unit_type):

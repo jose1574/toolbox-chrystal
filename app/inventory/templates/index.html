@@ -103,6 +103,7 @@
     "modules": [
       {"title": "Listado de productos", "desc": "Consulta el catálogo completo con precios, impuestos y unidades.", "url": url_for('inventory.listado_productos'), "color": "info", "icon": icon_list},
       {"title": "Parámetros de productos", "desc": "Edita existencias mínima y máxima y otros parámetros por depósito.", "url": url_for('inventory.product_params'), "color": "warning", "icon": icon_gear},
+      {"title": "Actualización de precios", "desc": "Regula el factor de ajuste para recalcular precios mínimos, mayor, oferta y máximo.", "url": url_for('inventory.product_price_update'), "color": "warning", "icon": icon_tag},
       {"title": "Ubicación de productos", "desc": "Asigna y actualiza ubicaciones por depósito para agilizar la recolección.", "url": url_for('inventory.products_locations'), "color": "danger", "icon": icon_pin},
       {"title": "Examen de recolección", "desc": "Pon a prueba el procedimiento de recolección con preguntas de práctica.", "url": url_for('inventory.collection_practice_exam'), "color": "info", "icon": icon_quiz}
     ]

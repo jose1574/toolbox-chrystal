@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Despacho {{ dispatch.document_no or dispatch.sales_operation_correlative }}</title>
+    <style>
+        @page {
+            size: 80mm auto;
+            margin: 0;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            width: 80mm;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            width: 80mm;
+            min-width: 80mm;
+            max-width: 80mm;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 9px;
+            color: #111;
+            letter-spacing: 0;
+            line-height: 1.3;
+        }
+
+        .label {
+            padding: 4.4mm 4.4mm 6.7mm;
+            width: 80mm;
+            min-width: 80mm;
+            max-width: 80mm;
+        }
+
+        .title {
+            font-size: 14px;
+            font-weight: 800;
+            text-transform: uppercase;
+            margin: 0 0 2.2mm;
+            letter-spacing: 0;
+            text-align: center;
+        }
+
+        .meta-row {
+            display: table;
+            width: 100%;
+            border: 1px solid #000;
+            border-bottom: 0;
+            font-size: 8px;
+            line-height: 1.2;
+        }
+
+        .meta-row > .meta-label,
+        .meta-row > .meta-value,
+        .meta-row > .meta-date {
+            padding: 1.25mm 2mm;
+        }
+
+        .meta-row:last-child {
+            border-bottom: 1px solid #000;
+        }
+
+        .meta-label {
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        .meta-row > .meta-label {
+            display: table-cell;
+            width: 1%;
+            white-space: nowrap;
+        }
+
+        .meta-value {
+            min-width: 0;
+            font-weight: 500;
+            overflow-wrap: anywhere;
+        }
+
+        .meta-row > .meta-value {
+            display: table-cell;
+            width: 99%;
+            text-align: right;
+        }
+
+        .meta-row-dates {
+            justify-content: space-between;
+            font-size: 7.5px;
+        }
+
+        .meta-row-dates .meta-date {
+            display: table-cell;
+            width: 50%;
+            min-width: 0;
+        }
+
+        .meta-row-dates .meta-date:last-child {
+            text-align: right;
+        }
+
+        .meta-date .meta-label,
+        .meta-date .meta-value {
+            display: inline;
+        }
+
+        .meta-date .meta-label {
+            margin-right: 1mm;
+        }
+
+        .meta-date .meta-value {
+            white-space: nowrap;
+        }
+
+        .barcode {
+            margin: 2mm 0;
+            text-align: center;
+        }
+
+        .barcode img {
+            display: block;
+            width: 64%;
+            max-width: 100%;
+            height: 12mm;
+            margin: 0 auto;
+            object-fit: contain;
+        }
+
+        .barcode-number {
+            margin-top: 1mm;
+            font-size: 16px;
+            font-weight: 800;
+            line-height: 1;
+            letter-spacing: 1px;
+            white-space: nowrap;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 0;
+            table-layout: fixed;
+            border: 2px solid #000;
+        }
+
+        th,
+        td {
+            border: 2px solid #000;
+            padding: 1.4mm 1.2mm;
+        }
+
+        th {
+            text-transform: uppercase;
+            font-size: 8px;
+            font-weight: 800;
+            background: #fff;
+            text-align: left;
+            letter-spacing: 0;
+        }
+
+        td {
+            font-size: 8.5px;
+            font-weight: 500;
+            letter-spacing: 0;
+            line-height: 1.3;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+        }
+
+        tbody tr:not(.empty-row) {
+            height: 14.5mm;
+        }
+
+        .product-code {
+            font-weight: 800;
+        }
+
+        .unit {
+            font-weight: 800;
+        }
+
+        tr,
+        td,
+        th {
+            page-break-inside: avoid;
+        }
+
+        .qty {
+            text-align: right;
+            white-space: nowrap;
+            font-weight: 800;
+        }
+
+        .col-code {
+            width: 25%;
+        }
+
+        .col-desc {
+            width: 43%;
+        }
+
+        .col-unit {
+            width: 15%;
+        }
+
+        .col-qty {
+            width: 17%;
+        }
+
+        .empty {
+            text-align: center;
+            font-style: italic;
+            color: #444;
+        }
+
+        .totals {
+            margin-top: 3mm;
+            padding: 2.3mm 0;
+            border-top: 1.5px solid #000;
+            border-bottom: 1.5px solid #000;
+            font-size: 9.5px;
+            font-weight: 800;
+            text-transform: uppercase;
+            text-align: center;
+        }
+
+        .sign {
+            margin-top: 4mm;
+            font-size: 8px;
+        }
+
+        .sign-title {
+            margin-bottom: 3mm;
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            text-align: center;
+        }
+
+        .sign-line {
+            border-top: 1px solid #000;
+            margin-bottom: 1.5mm;
+        }
+
+        .sign-label {
+            font-size: 7.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .date-field {
+            width: 21mm;
+            margin-top: 2.5mm;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="label">
+        <div class="title">Productos despachados</div>
+
+        <div class="meta-list">
+            <div class="meta-row">
+                <span class="meta-label">Factura:</span>
+                <span class="meta-value">{{ dispatch.document_no or dispatch.sales_operation_correlative }}</span>
+            </div>
+            <div class="meta-row">
+                <span class="meta-label">Cliente:</span>
+                <span class="meta-value">{{ dispatch.client_name or dispatch.client_code or '-' }}</span>
+            </div>
+            <div class="meta-row meta-row-dates">
+                <div class="meta-date">
+                    <span class="meta-label">F. factura:</span>
+                    <span class="meta-value">{% if dispatch.emission_date %}{{ dispatch.emission_date.strftime('%d/%m/%Y') }}{% else %}-{% endif %}</span>
+                </div>
+                <div class="meta-date">
+                    <span class="meta-label">Impreso:</span>
+                    <span class="meta-value">{{ now.strftime('%d/%m/%Y %H:%M') }}</span>
+                </div>
+            </div>
+        </div>
+
+        {% if barcode_base64 %}
+        <div class="barcode">
+            <img src="data:image/png;base64,{{ barcode_base64 }}" alt="Barcode {{ dispatch.document_no or dispatch.sales_operation_correlative }}">
+            <div class="barcode-number">{{ dispatch.sales_operation_correlative }}</div>
+        </div>
+        {% else %}
+        <div class="barcode">
+            <div class="barcode-number">{{ dispatch.sales_operation_correlative }}</div>
+        </div>
+        {% endif %}
+
+        {% set ns = namespace(total=0) %}
+        <table>
+            <colgroup>
+                <col class="col-code">
+                <col class="col-desc">
+                <col class="col-unit">
+                <col class="col-qty">
+            </colgroup>
+            <thead>
+                <tr>
+                    <th>Código</th>
+                    <th>Descripción</th>
+                    <th>Unidad</th>
+                    <th class="qty">Cant.</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                {% set ns.total = ns.total + (item.dispatched_amount or 0) %}
+                <tr>
+                    <td class="product-code">{{ item.product_code }}</td>
+                    <td>{{ item.product_description or '-' }}</td>
+                    <td class="unit">{{ item.unit_description or '-' }}</td>
+                    <td class="qty">{{ '%.2f'|format(item.dispatched_amount or 0) }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="4" class="empty">No hay productos despachados.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        {% if items %}
+        <div class="totals">Items: {{ items|length }} &nbsp;·&nbsp; Cantidad: {{ '%.2f'|format(ns.total) }}</div>
+        {% endif %}
+
+        <div class="sign">
+            <div class="sign-title">Recibido conforme por el cliente</div>
+            <div class="sign-field">
+                <div class="sign-line"></div>
+                <div class="sign-label">Recibido por / firma</div>
+            </div>
+            <div class="date-field">
+                <div class="sign-line"></div>
+                <div class="sign-label">Fecha</div>
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>

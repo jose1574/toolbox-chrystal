@@ -2,7 +2,7 @@
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
 from sqlalchemy import and_, text
-from sqlalchemy.orm import foreign
+from sqlalchemy.orm import deferred, foreign
 import json
 
 
@@ -9740,6 +9740,8 @@ class PurchaseReviewNewProductItem(db.Model):
         nullable=True,
         index=True,
     )
+    proposed_image = deferred(db.Column(db.LargeBinary))
+    proposed_image_type = db.Column(db.String)
 
     review_list = db.relationship(
         "PurchaseReviewList",
@@ -9991,6 +9993,311 @@ class ProductCounterSettings(db.Model):
         db.session.commit()
         return config
 
+
+class SalesInvoiceDispatch(db.Model):
+    __tablename__ = "sales_invoice_dispatches"
+    __table_args__ = (
+        db.CheckConstraint(
+            "status IN ('PENDING','PARTIAL','COMPLETE')",
+            name="ck_sales_invoice_dispatches_status",
+        ),
+        {"schema": "toolbox", "extend_existing": True},
+    )
+
+    correlative = db.Column(db.Integer, primary_key=True)
+    sales_operation_correlative = db.Column(
+        db.ForeignKey(
+            "public.sales_operation.correlative",
+            ondelete="RESTRICT",
+            onupdate="CASCADE",
+        ),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    document_no = db.Column(db.String, index=True)
+    client_code = db.Column(db.String)
+    client_name = db.Column(db.String)
+    emission_date = db.Column(db.Date)
+    status = db.Column(db.String(16), nullable=False, server_default="PENDING")
+    loaded_by = db.Column(
+        db.ForeignKey("public.users.code", ondelete="RESTRICT", onupdate="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    loaded_at = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+    updated_at = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+    sales_operation = db.relationship(
+        "SalesOperation",
+        primaryjoin="SalesInvoiceDispatch.sales_operation_correlative == SalesOperation.correlative",
+        backref="sales_invoice_dispatches",
+    )
+    loader = db.relationship(
+        "User",
+        primaryjoin="SalesInvoiceDispatch.loaded_by == User.code",
+        backref="loaded_sales_invoice_dispatches",
+    )
+
+
+class SalesInvoiceDispatchItem(db.Model):
+    __tablename__ = "sales_invoice_dispatch_items"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "dispatch_id",
+            "sales_line",
+            name="uq_sales_invoice_dispatch_items_line",
+        ),
+        db.CheckConstraint(
+            "status IN ('PENDING','PARTIAL','COMPLETE')",
+            name="ck_sales_invoice_dispatch_items_status",
+        ),
+        {"schema": "toolbox", "extend_existing": True},
+    )
+
+    correlative = db.Column(db.Integer, primary_key=True)
+    dispatch_id = db.Column(
+        db.ForeignKey(
+            "toolbox.sales_invoice_dispatches.correlative",
+            ondelete="CASCADE",
+            onupdate="CASCADE",
+        ),
+        nullable=False,
+        index=True,
+    )
+    sales_line = db.Column(db.Integer, nullable=False)
+    product_code = db.Column(
+        db.ForeignKey("public.products.code", ondelete="RESTRICT", onupdate="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    product_description = db.Column(db.String)
+    invoiced_amount = db.Column(db.Double(53), nullable=False, server_default="0")
+    dispatched_amount = db.Column(db.Double(53), nullable=False, server_default="0")
+    status = db.Column(db.String(16), nullable=False, server_default="PENDING")
+
+    dispatch = db.relationship(
+        "SalesInvoiceDispatch",
+        primaryjoin="SalesInvoiceDispatchItem.dispatch_id == SalesInvoiceDispatch.correlative",
+        backref="items",
+    )
+    product = db.relationship(
+        "Product",
+        primaryjoin="SalesInvoiceDispatchItem.product_code == Product.code",
+        backref="sales_invoice_dispatch_items",
+    )
+
+
+class SalesInvoiceDispatchEvent(db.Model):
+    __tablename__ = "sales_invoice_dispatch_events"
+    __table_args__ = (
+        db.CheckConstraint(
+            "quantity > 0",
+            name="ck_sales_invoice_dispatch_events_quantity",
+        ),
+        {"schema": "toolbox", "extend_existing": True},
+    )
+
+    correlative = db.Column(db.Integer, primary_key=True)
+    dispatch_id = db.Column(
+        db.ForeignKey(
+            "toolbox.sales_invoice_dispatches.correlative",
+            ondelete="CASCADE",
+            onupdate="CASCADE",
+        ),
+        nullable=False,
+        index=True,
+    )
+    item_id = db.Column(
+        db.ForeignKey(
+            "toolbox.sales_invoice_dispatch_items.correlative",
+            ondelete="CASCADE",
+            onupdate="CASCADE",
+        ),
+        nullable=False,
+        index=True,
+    )
+    user_code = db.Column(
+        db.ForeignKey("public.users.code", ondelete="RESTRICT", onupdate="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    quantity = db.Column(db.Double(53), nullable=False)
+    created_at = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+    dispatch = db.relationship(
+        "SalesInvoiceDispatch",
+        primaryjoin="SalesInvoiceDispatchEvent.dispatch_id == SalesInvoiceDispatch.correlative",
+        backref="dispatch_events",
+    )
+    item = db.relationship(
+        "SalesInvoiceDispatchItem",
+        primaryjoin="SalesInvoiceDispatchEvent.item_id == SalesInvoiceDispatchItem.correlative",
+        backref="dispatch_events",
+    )
+    user = db.relationship(
+        "User",
+        primaryjoin="SalesInvoiceDispatchEvent.user_code == User.code",
+        backref="sales_invoice_dispatch_events",
+    )
+
+
+class ProviderOfferDraft(db.Model):
+    __tablename__ = "provider_offer_drafts"
+    __table_args__ = (
+        db.CheckConstraint(
+            "status IN ('ACTIVE','ON_HOLD')",
+            name="ck_provider_offer_drafts_status",
+        ),
+        {"schema": "toolbox", "extend_existing": True},
+    )
+
+    correlative = db.Column(db.Integer, primary_key=True)
+    provider_code = db.Column(
+        db.ForeignKey("public.provider.code", ondelete="RESTRICT", onupdate="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    name = db.Column(db.String)
+    coin_code = db.Column(db.String)
+    provider_notes = db.Column(db.String)
+    # PostgreSQL 9.1 no soporta JSON nativo: se persiste serializado en Text.
+    items_data = db.Column("items", db.Text, nullable=False, server_default="[]")
+    status = db.Column(db.String(16), nullable=False, server_default="ACTIVE", index=True)
+    created_at = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+    updated_at = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+    provider = db.relationship(
+        "Provider",
+        primaryjoin="ProviderOfferDraft.provider_code == Provider.code",
+        backref="offer_drafts",
+    )
+
+    @property
+    def items(self):
+        try:
+            return json.loads(self.items_data or "[]")
+        except (TypeError, ValueError):
+            return []
+
+    @items.setter
+    def items(self, value):
+        self.items_data = json.dumps(value or [])
+
+
+class PrinterSetting(db.Model):
+    __tablename__ = "printer_settings"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "device_id", "report_key", name="uq_printer_settings_device_report"
+        ),
+        {"schema": "toolbox", "extend_existing": True},
+    )
+
+    correlative = db.Column(db.Integer, primary_key=True)
+    device_id = db.Column(db.String(64), nullable=False, index=True)
+    report_key = db.Column(db.String(50), nullable=False)
+    printer_name = db.Column(db.String(255), nullable=False)
+    updated_by = db.Column(db.String(50))
+    created_at = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+    updated_at = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
+class ProductPricingUpdateSetting(db.Model):
+    __tablename__ = "product_pricing_update_settings"
+    __table_args__ = {"schema": "toolbox", "extend_existing": True}
+
+    code = db.Column(db.String(50), primary_key=True, default="DEFAULT")
+    default_factor = db.Column(db.Double(53), nullable=False, default=1.20)
+    invoice_factor = db.Column(db.Double(53), nullable=False, default=1.16)
+    authorized_profiles = db.Column(db.Text, nullable=False, default="[]")
+    authorized_users = db.Column(db.Text, nullable=False, default="[]")
+    updated_by = db.Column(
+        db.ForeignKey("public.users.code", ondelete="RESTRICT", onupdate="CASCADE")
+    )
+    updated_at = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+    user = db.relationship(
+        "User",
+        primaryjoin="ProductPricingUpdateSetting.updated_by == User.code",
+        backref="product_pricing_update_settings",
+    )
+
+    @staticmethod
+    def get_or_create_default():
+        config = ProductPricingUpdateSetting.query.filter_by(code="DEFAULT").first()
+        if config is not None:
+            return config
+
+        config = ProductPricingUpdateSetting(
+            code="DEFAULT",
+            default_factor=1.20,
+            invoice_factor=1.16,
+            authorized_profiles="[]",
+            authorized_users="[]",
+        )
+        db.session.add(config)
+        db.session.commit()
+        return config
+
+    @staticmethod
+    def _parse_code_list(value):
+        if value is None:
+            return []
+        if isinstance(value, (list, tuple, set)):
+            items = value
+        else:
+            items = str(value).replace(";", ",").split(",")
+
+        parsed = []
+        for item in items:
+            code = str(item).strip().upper()
+            if code:
+                parsed.append(code)
+        return sorted(set(parsed))
+
+    @property
+    def authorized_profiles_list(self):
+        try:
+            return self._parse_code_list(json.loads(self.authorized_profiles or "[]"))
+        except (TypeError, ValueError):
+            return self._parse_code_list(self.authorized_profiles or "[]")
+
+    @authorized_profiles_list.setter
+    def authorized_profiles_list(self, value):
+        self.authorized_profiles = json.dumps(self._parse_code_list(value))
+
+    @property
+    def authorized_users_list(self):
+        try:
+            return self._parse_code_list(json.loads(self.authorized_users or "[]"))
+        except (TypeError, ValueError):
+            return self._parse_code_list(self.authorized_users or "[]")
+
+    @authorized_users_list.setter
+    def authorized_users_list(self, value):
+        self.authorized_users = json.dumps(self._parse_code_list(value))
+
+    def as_display_string(self, kind):
+        if kind == "profiles":
+            return ", ".join(self.authorized_profiles_list)
+        return ", ".join(self.authorized_users_list)
 
 class ProductCounterFrequency(db.Model):
     """Excepción de frecuencia de reconteo por departamento o producto.
@@ -10272,5 +10579,19 @@ class ProductCounterPeriodEdit(db.Model):
     new_date_to = db.Column(db.Date, nullable=False)
     edited_by = db.Column(db.String(50), nullable=False)
     edited_at = db.Column(
+        db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
+class ProductPriceUpdateHistory(db.Model):
+    __tablename__ = "product_price_update_history"
+    __table_args__ = {"schema": "toolbox", "extend_existing": True}
+
+    correlative = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    adjustment_factor = db.Column(db.Double(53), nullable=False)
+    invoice_factor = db.Column(db.Double(53), nullable=False, default=1.16)
+    updated_product_count = db.Column(db.Integer, nullable=False)
+    updated_by = db.Column(db.String(50), nullable=False)
+    created_at = db.Column(
         db.DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
     )

@@ -22,7 +22,8 @@
 
         @media (max-width: 575.98px) {
             .inventory-trigger,
-            .shopping-trigger {
+            .shopping-trigger,
+            .sales-trigger {
                 min-height: 2.75rem;
                 padding-top: 0.55rem !important;
                 padding-bottom: 0.55rem !important;
@@ -34,19 +35,22 @@
             }
 
             .inventory-trigger .sidebar-text,
-            .shopping-trigger .sidebar-text {
+            .shopping-trigger .sidebar-text,
+            .sales-trigger .sidebar-text {
                 white-space: normal !important;
                 line-height: 1.2;
                 font-size: 0.95rem;
             }
 
             .inventory-trigger .sidebar-arrow-icon,
-            .shopping-trigger .sidebar-arrow-icon {
+            .shopping-trigger .sidebar-arrow-icon,
+            .sales-trigger .sidebar-arrow-icon {
                 margin-left: auto;
             }
 
             #dropdown-inventory,
-            #dropdown-shopping {
+            #dropdown-shopping,
+            #dropdown-sales {
                 margin-left: 0 !important;
                 padding-left: 0.6rem !important;
             }
@@ -71,6 +75,35 @@
             color: var(--bs-warning-text-emphasis) !important;
         }
 
+        .sidebar-subitem--featured {
+            border: 1px solid rgba(var(--bs-primary-rgb), 0.32);
+            background: linear-gradient(135deg, rgba(var(--bs-primary-rgb), 0.10), rgba(var(--bs-success-rgb), 0.08));
+            box-shadow: inset 0 0 0 1px rgba(var(--bs-primary-rgb), 0.06), 0 0.25rem 0.75rem rgba(13, 110, 253, 0.08);
+            border-radius: 0.7rem;
+        }
+
+        .sidebar-subitem--featured:hover,
+        .sidebar-subitem--featured:focus-visible {
+            background: linear-gradient(135deg, rgba(var(--bs-primary-rgb), 0.16), rgba(var(--bs-success-rgb), 0.12)) !important;
+            transform: translateY(-1px);
+            box-shadow: inset 0 0 0 1px rgba(var(--bs-primary-rgb), 0.18), 0 0.4rem 0.9rem rgba(13, 110, 253, 0.12);
+        }
+
+        .sidebar-subitem--featured .sidebar-mini-icon {
+            color: var(--bs-primary) !important;
+        }
+
+        .sidebar-subitem--featured .sidebar-option-badge {
+            font-size: 0.66rem;
+            letter-spacing: 0.04em;
+            padding: 0.28rem 0.55rem;
+            border-radius: 999px;
+            border: 1px solid rgba(var(--bs-primary-rgb), 0.25);
+            background: rgba(var(--bs-primary-rgb), 0.12);
+            color: var(--bs-primary-text-emphasis, var(--bs-primary));
+            font-weight: 600;
+        }
+
         .sidebar-arrow {
             transition: transform .22s ease;
         }
@@ -83,10 +116,23 @@
             border-color: rgba(var(--bs-warning-rgb), 0.45) !important;
         }
 
+        #sidebar-open {
+            display: none;
+            position: fixed;
+            top: 0.65rem;
+            left: 0.65rem;
+            z-index: 1035;
+            width: 2.65rem;
+            height: 2.65rem;
+            align-items: center;
+            justify-content: center;
+            border-radius: 0.65rem;
+        }
+
         #app-content {
             width: 100%;
             min-width: 0;
-            transition: margin-left .25s ease, width .25s ease;
+            transition: margin-left .25s ease, width .25s ease, padding-top .25s ease;
         }
 
         :root {
@@ -116,7 +162,38 @@
             box-shadow: var(--form-gradient-shadow) !important;
         }
 
-        @media (min-width: 576px) {
+        @media (max-width: 767.98px) {
+            #sidebar-open {
+                display: inline-flex;
+            }
+
+            body.mobile-nav-open #sidebar-open {
+                display: none;
+            }
+
+            body.mobile-nav-open {
+                overflow: hidden;
+            }
+
+            #default-sidebar {
+                transform: translateX(-100%);
+                width: 13rem !important;
+                pointer-events: none;
+            }
+
+            #default-sidebar.sidebar-open {
+                transform: translateX(0);
+                pointer-events: auto;
+            }
+
+            #app-content {
+                margin-left: 0 !important;
+                width: 100% !important;
+                padding-top: 3.25rem;
+            }
+        }
+
+        @media (min-width: 768px) {
             #app-content {
                 margin-left: 4rem;
                 width: calc(100% - 4rem);
@@ -134,7 +211,7 @@
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
 </head>
 
-<body class="bg-body-tertiary" id="main-content">
+<body class="{% block body_class %}bg-body-tertiary{% endblock %}" id="main-content">
     <div id="app-shell">
     <nav>
         <aside id="default-sidebar"
@@ -262,6 +339,14 @@
                             </a>
                         </li>
                         <li>
+                            <a href="{{ url_for('inventory.product_price_update') }}" class="sidebar-subitem d-flex align-items-center gap-2" role="menuitem">
+                                <svg class="sidebar-mini-icon flex-shrink-0 text-warning" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M4 6a2 2 0 012-2h8a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm4 2h4v2H8V8zm0 3h4v2H8v-2z"></path>
+                                </svg>
+                                <span>Actualización de precios</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="{{ url_for('inventory.transfer_guide') }}" class="sidebar-subitem d-flex align-items-center gap-2" role="menuitem">
                                 <svg class="sidebar-mini-icon flex-shrink-0 text-dark" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
                                     <path fill-rule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V7.414A2 2 0 0017.414 6L14 2.586A2 2 0 0012.586 2H4zm8 1.5V7a1 1 0 001 1h2.5V16a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1h8zm-6 5a1 1 0 000 2h8a1 1 0 100-2H6zm0 3a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd"></path>
@@ -317,6 +402,54 @@
                 </li>
 
                 <li>
+                    <button type="button" class="sidebar-item sidebar-dropdown-trigger sales-trigger" data-dropdown="dropdown-sales" aria-expanded="false" aria-controls="dropdown-sales">
+                        <svg class="sidebar-icon flex-shrink-0" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                            <path fill-rule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zm0 6a1 1 0 011-1h12a1 1 0 011 1v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6zm4 2a1 1 0 000 2h6a1 1 0 100-2H7z" clip-rule="evenodd"></path>
+                        </svg>
+                        <span class="sidebar-text d-none flex-grow-1 ms-3 text-start text-nowrap">Ventas</span>
+                        <svg class="sidebar-arrow d-none sidebar-arrow-icon flex-shrink-0" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                            <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"></path>
+                        </svg>
+                    </button>
+                    <ul id="dropdown-sales" class="sidebar-submenu d-none py-2 list-unstyled d-grid gap-1" role="menu">
+                        <li>
+                            <a href="{{ url_for('sales.point_of_sale') }}" class="sidebar-subitem d-flex align-items-center gap-2" role="menuitem">
+                                <svg class="sidebar-mini-icon flex-shrink-0 text-success" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M3 4.75A1.75 1.75 0 014.75 3h7.5A1.75 1.75 0 0114 4.75v.5h1.25A1.75 1.75 0 0117 7v7.25A1.75 1.75 0 0115.25 16h-10.5A1.75 1.75 0 013 14.25V7a1.75 1.75 0 011.75-1.75H6v-.5zm2.25 0v.5h6.5v-.5a.75.75 0 00-.75-.75h-5a.75.75 0 00-.75.75zm-1.5 4.5h9.5v6.5h-9.5v-6.5zm3.5 1.25a.75.75 0 000 1.5h2.5a.75.75 0 000-1.5h-2.5z"></path>
+                                </svg>
+                                <span>Punto de venta</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="#" class="sidebar-subitem sidebar-subitem--featured d-flex align-items-center justify-content-between gap-2" role="menuitem">
+                                <span class="d-flex align-items-center gap-2">
+                                    <svg class="sidebar-mini-icon flex-shrink-0 text-primary" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                        <path fill-rule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm0 2h12v10H4V5zm2 2a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm0 3a1 1 0 011-1h3a1 1 0 110 2H7a1 1 0 01-1-1zm0 3a1 1 0 011-1h5a1 1 0 110 2H7a1 1 0 01-1-1z" clip-rule="evenodd"></path>
+                                    </svg>
+                                    <span>Presupuestos</span>
+                                </span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ url_for('sales.invoice_dispatch') }}" class="sidebar-subitem d-flex align-items-center gap-2" role="menuitem">
+                                <svg class="sidebar-mini-icon flex-shrink-0 text-primary" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M3 6.75A1.75 1.75 0 014.75 5h10.5A1.75 1.75 0 0117 6.75v6.5A1.75 1.75 0 0115.25 15h-10.5A1.75 1.75 0 013 13.25v-6.5zm2.5 1.5a.75.75 0 000 1.5h8a.75.75 0 000-1.5h-8zm0 3a.75.75 0 000 1.5h5.5a.75.75 0 000-1.5H5.5zM8 2.75A1.75 1.75 0 019.75 1h.5A1.75 1.75 0 0112 2.75V3h-4v-.25z"></path>
+                                </svg>
+                                <span>Despacho de facturas</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ url_for('sales.pending_invoices') }}" class="sidebar-subitem d-flex align-items-center gap-2" role="menuitem">
+                                <svg class="sidebar-mini-icon flex-shrink-0 text-warning" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                    <path fill-rule="evenodd" d="M5 2a1 1 0 00-1 1v1H3.5A1.5 1.5 0 002 5.5v11A1.5 1.5 0 003.5 18h13a1.5 1.5 0 001.5-1.5v-11A1.5 1.5 0 0016.5 4H15V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm1 5a1 1 0 000 2h8a1 1 0 100-2H6zm0 4a1 1 0 000 2h5a1 1 0 100-2H6z" clip-rule="evenodd"></path>
+                                </svg>
+                                <span>Facturas por despachar</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+
+                <li>
                     <button type="button" class="sidebar-item sidebar-dropdown-trigger" data-dropdown="dropdown-reports" aria-expanded="false" aria-controls="dropdown-reports">
                         <svg class="sidebar-icon flex-shrink-0" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
                             <path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 6a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm1 3a1 1 0 100 2h6a1 1 0 100-2H7z" clip-rule="evenodd"></path>
@@ -363,26 +496,85 @@
                                 <span>Existencia de productos</span>
                             </a>
                         </li>
+                        <li>
+                            <a href="{{ url_for('reports.product_locations') }}" class="sidebar-subitem d-flex align-items-center gap-2" role="menuitem">
+                                <svg class="sidebar-mini-icon flex-shrink-0 text-info" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M2 10a8 8 0 018-8v8h8a8 8 0 11-16 0z"></path>
+                                    <path d="M12 2.252A8.014 8.014 0 0117.748 8H12V2.252z"></path>
+                                </svg>
+                                <span>Ubicación de productos</span>
+                            </a>
+                        </li>
+                        <li>
+                            <button type="button" class="sidebar-item sidebar-dropdown-trigger" data-dropdown="dropdown-reprint" aria-expanded="false" aria-controls="dropdown-reprint">
+                                <svg class="sidebar-icon flex-shrink-0" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                    <path fill-rule="evenodd" d="M5 2a2 2 0 00-2 2v2h2V4h10v2h2V4a2 2 0 00-2-2H5zm10 6H5a3 3 0 00-3 3v3h3v4h10v-4h3v-3a3 3 0 00-3-3zm-2 8H7v-4h6v4z" clip-rule="evenodd"></path>
+                                </svg>
+                                <span class="sidebar-text d-none flex-grow-1 ms-3 text-start text-nowrap">Reimprimir</span>
+                                <svg class="sidebar-arrow d-none sidebar-arrow-icon flex-shrink-0" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                    <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"></path>
+                                </svg>
+                            </button>
+                            <ul id="dropdown-reprint" class="sidebar-submenu d-none py-2 list-unstyled d-grid gap-1" role="menu">
+                                <li>
+                                    <button type="button" class="sidebar-item sidebar-dropdown-trigger" data-dropdown="dropdown-reprint-sales" aria-expanded="false" aria-controls="dropdown-reprint-sales">
+                                        <svg class="sidebar-icon flex-shrink-0" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                            <path fill-rule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zm0 6a1 1 0 011-1h12a1 1 0 011 1v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6z" clip-rule="evenodd"></path>
+                                        </svg>
+                                        <span class="sidebar-text d-none flex-grow-1 ms-3 text-start text-nowrap">Ventas</span>
+                                        <svg class="sidebar-arrow d-none sidebar-arrow-icon flex-shrink-0" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                            <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"></path>
+                                        </svg>
+                                    </button>
+                                    <ul id="dropdown-reprint-sales" class="sidebar-submenu d-none py-2 list-unstyled d-grid gap-1" role="menu">
+                                        <li>
+                                            <a href="{{ url_for('sales.dispatch_reprints') }}" class="sidebar-subitem d-flex align-items-center gap-2" role="menuitem">
+                                                <svg class="sidebar-mini-icon flex-shrink-0 text-success" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                                    <path fill-rule="evenodd" d="M5 2a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V4a2 2 0 00-2-2H5zm2 3a1 1 0 000 2h6a1 1 0 100-2H7zm0 4a1 1 0 000 2h6a1 1 0 100-2H7zm0 4a1 1 0 000 2h4a1 1 0 100-2H7z" clip-rule="evenodd"></path>
+                                                </svg>
+                                                <span>Despacho de ventas</span>
+                                            </a>
+                                        </li>
+                                    </ul>
+                                </li>
+                            </ul>
+                        </li>
                     </ul>
                 </li>
 
-                {# <li>
-                    <button type="button" class="sidebar-item sidebar-dropdown-trigger" data-dropdown="dropdown-admin" aria-expanded="false" aria-controls="dropdown-admin">
+                <li>
+                    <button type="button" class="sidebar-item sidebar-dropdown-trigger" data-dropdown="dropdown-configuration" aria-expanded="false" aria-controls="dropdown-configuration">
                         <svg class="sidebar-icon flex-shrink-0" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-                            <path fill-rule="evenodd" d="M10 2a4 4 0 00-4 4v1H5a1 1 0 00-.994.89l-1 9A1 1 0 004 18h12a1 1 0 00.994-1.11l-1-9A1 1 0 0015 7h-1V6a4 4 0 00-4-4zm2 5V6a2 2 0 10-4 0v1h4zm-6 3a1 1 0 112 0 1 1 0 01-2 0zm7-1a1 1 0 100 2 1 1 0 000-2z" clip-rule="evenodd"></path>
+                            <path fill-rule="evenodd" d="M11.49 3.17a1 1 0 00-1.98 0l-.14.7a1 1 0 01-.75.77l-.73.18a1 1 0 00-.35 1.77l.62.43a1 1 0 01.41 1.07l-.16.71a1 1 0 001.48 1.08l.63-.38a1 1 0 011.06 0l.63.38a1 1 0 001.48-1.08l-.16-.71a1 1 0 01.41-1.07l-.62-.43a1 1 0 00-.35-1.77l-.73-.18a1 1 0 01-.75-.77l-.14-.7zM10 13a3 3 0 100 6 3 3 0 000-6z" clip-rule="evenodd"></path>
                         </svg>
-                        <span class="sidebar-text d-none flex-grow-1 ms-3 text-start text-nowrap">Administración</span>
+                        <span class="sidebar-text d-none flex-grow-1 ms-3 text-start text-nowrap">Configuración</span>
                         <svg class="sidebar-arrow d-none sidebar-arrow-icon flex-shrink-0" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20"
                             xmlns="http://www.w3.org/2000/svg">
                             <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"></path>
                         </svg>
                     </button>
-                    <ul id="dropdown-admin" class="sidebar-submenu d-none py-2 list-unstyled d-grid gap-1" role="menu">
-                        <li><a href="{{ url_for('admin.manage_users') }}" class="sidebar-subitem" role="menuitem">Usuarios</a></li>
+                    <ul id="dropdown-configuration" class="sidebar-submenu d-none py-2 list-unstyled d-grid gap-1" role="menu">
+                        <li>
+                            <a href="{{ url_for('printer_config.index') }}" class="sidebar-subitem d-flex align-items-center gap-2" role="menuitem">
+                                <svg class="sidebar-mini-icon flex-shrink-0 text-secondary" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                    <path fill-rule="evenodd" d="M5 2a2 2 0 00-2 2v2a2 2 0 002 2h10a2 2 0 002-2V4a2 2 0 00-2-2H5zm0 8a2 2 0 00-2 2v4a2 2 0 002 2h10a2 2 0 002-2v-4a2 2 0 00-2-2H5zm1 3a1 1 0 100 2h8a1 1 0 100-2H6z" clip-rule="evenodd"></path>
+                                </svg>
+                                <span>Configuración de Impresoras</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ url_for('settings_app.price_update_access') }}" class="sidebar-subitem d-flex align-items-center gap-2" role="menuitem">
+                                <svg class="sidebar-mini-icon flex-shrink-0 text-warning" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M4 6a2 2 0 012-2h8a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm4 2h4v2H8V8zm0 3h4v2H8v-2z"></path>
+                                </svg>
+                                <span>Permisos de actualización de precios</span>
+                            </a>
+                        </li>
+                        {# <li><a href="{{ url_for('admin.manage_users') }}" class="sidebar-subitem" role="menuitem">Usuarios</a></li>
                         <li><a href="{{ url_for('admin.user_profile') }}" class="sidebar-subitem" role="menuitem">Perfiles</a></li>
-                        <li><a href="{{ url_for('admin.manage_menus') }}" class="sidebar-subitem" role="menuitem">Menús</a></li>
+                        <li><a href="{{ url_for('admin.manage_menus') }}" class="sidebar-subitem" role="menuitem">Menús</a></li> #}
                     </ul>
-                </li> #}
+                </li>
 
                 <li>
                     <a href="{{ url_for('document_manager.index') }}" class="sidebar-item">
@@ -421,6 +613,11 @@
         </aside>
 
         <div id="sidebar-backdrop" class="d-none position-fixed top-0 start-0 end-0 bottom-0 bg-dark bg-opacity-50" style="z-index: 1025;"></div>
+        <button id="sidebar-open" type="button" class="btn bg-body border shadow-sm" aria-label="Abrir menú">
+            <svg width="18" height="18" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                <path clip-rule="evenodd" fill-rule="evenodd" d="M2 4.75A.75.75 0 012.75 4h14.5a.75.75 0 010 1.5H2.75A.75.75 0 012 4.75zm0 10.5a.75.75 0 01.75-.75h14.5a.75.75 0 010 1.5H2.75a.75.75 0 01-.75-.75zM2 10a.75.75 0 01.75-.75h14.5a.75.75 0 010 1.5H2.75A.75.75 0 012 10z"></path>
+            </svg>
+        </button>
     </nav>
 
     <main id="app-content">
@@ -435,9 +632,10 @@
         (function () {
             const sidebar = document.getElementById('default-sidebar');
             const toggle = document.getElementById('sidebar-toggle');
+            const openBtn = document.getElementById('sidebar-open');
             const backdrop = document.getElementById('sidebar-backdrop');
             const appContent = document.getElementById('app-content');
-            if (!sidebar || !toggle || !backdrop || !appContent) return;
+            if (!sidebar || !toggle || !openBtn || !backdrop || !appContent) return;
 
             const textElements = document.querySelectorAll('.sidebar-text, .sidebar-arrow');
             const itemElements = document.querySelectorAll('.sidebar-item');
@@ -447,11 +645,13 @@
             const allSidebarIcons = document.querySelectorAll('#default-sidebar svg');
             const collapsedWidth = '4rem';
             const expandedWidth = '13rem';
+            const mobileNavMax = 767;
+            const isMobileNav = () => window.innerWidth <= mobileNavMax;
             let pinnedExpanded = localStorage.getItem('sidebarExpanded') === 'true';
-            let expanded = pinnedExpanded;
+            let expanded = isMobileNav() ? false : pinnedExpanded;
             let hoverExpanded = false;
 
-            sidebar.style.transition = 'width .28s cubic-bezier(.2, 0, .2, 1), box-shadow .22s ease';
+            sidebar.style.transition = 'width .28s cubic-bezier(.2, 0, .2, 1), transform .28s cubic-bezier(.2, 0, .2, 1), box-shadow .22s ease';
 
             allSidebarIcons.forEach((icon) => {
                 icon.setAttribute('width', '16');
@@ -483,17 +683,38 @@
                 const panel = id ? document.getElementById(id) : null;
                 if (!panel) return;
 
-                closeSubmenus();
-                panel.classList.remove('d-none');
-                button.setAttribute('aria-expanded', 'true');
+                const ancestorMenus = [];
+                let parentMenu = button.closest('.sidebar-submenu');
+                while (parentMenu) {
+                    ancestorMenus.push(parentMenu);
+                    parentMenu = parentMenu.parentElement.closest('.sidebar-submenu');
+                }
+
+                const willOpen = panel.classList.contains('d-none');
+                submenus.forEach((submenu) => {
+                    const shouldRemainOpen = ancestorMenus.includes(submenu) || (willOpen && submenu === panel);
+                    submenu.classList.toggle('d-none', !shouldRemainOpen);
+                });
+
+                dropdownButtons.forEach((dropdownButton) => {
+                    const dropdownId = dropdownButton.getAttribute('data-dropdown');
+                    const dropdownPanel = dropdownId ? document.getElementById(dropdownId) : null;
+                    dropdownButton.setAttribute(
+                        'aria-expanded',
+                        dropdownPanel && !dropdownPanel.classList.contains('d-none') ? 'true' : 'false'
+                    );
+                });
             }
 
             function setExpandedState(value, persist = true) {
-                expanded = value;
-                sidebar.style.width = expanded ? expandedWidth : collapsedWidth;
+                const mobile = isMobileNav();
+                expanded = mobile ? !!value : value;
+                sidebar.classList.toggle('sidebar-open', mobile && expanded);
+                document.body.classList.toggle('mobile-nav-open', mobile && expanded);
+                sidebar.style.width = mobile ? expandedWidth : (expanded ? expandedWidth : collapsedWidth);
                 sidebar.classList.toggle('shadow-lg', expanded);
                 backdrop.classList.toggle('d-none', !expanded);
-                if (persist) {
+                if (persist && !mobile) {
                     pinnedExpanded = expanded;
                     localStorage.setItem('sidebarExpanded', expanded ? 'true' : 'false');
                 }
@@ -510,7 +731,12 @@
 
             toggle.addEventListener('click', () => {
                 hoverExpanded = false;
-                setExpandedState(!expanded);
+                setExpandedState(!expanded, !isMobileNav());
+            });
+
+            openBtn.addEventListener('click', () => {
+                hoverExpanded = false;
+                setExpandedState(true, false);
             });
 
             sidebar.addEventListener('mouseenter', () => {
@@ -556,18 +782,18 @@
                     event.preventDefault();
                     event.stopPropagation();
 
-                    const id = button.getAttribute('data-dropdown');
-                    const panel = id ? document.getElementById(id) : null;
-                    const willOpen = panel && panel.classList.contains('d-none');
-                    closeSubmenus();
-                    if (willOpen) openDropdown(button);
+                    openDropdown(button);
                 });
             });
 
             window.addEventListener('resize', () => {
-                if (window.innerWidth < 1024 && expanded) {
-                    hoverExpanded = false;
+                hoverExpanded = false;
+                if (isMobileNav()) {
+                    setExpandedState(false, false);
+                } else if (window.innerWidth < 1024 && expanded) {
                     setExpandedState(false);
+                } else {
+                    setExpandedState(pinnedExpanded, false);
                 }
             });
 
