@@ -141,6 +141,11 @@ def ensure_toolbox_schema_columns(inspector):
             "store_code": "ALTER TABLE toolbox.product_counter_orders ADD COLUMN store_code VARCHAR(50)",
         }
 
+    if "product_counter_order_items" in table_names:
+        table_columns_sql["product_counter_order_items"] = {
+            "observation": "ALTER TABLE toolbox.product_counter_order_items ADD COLUMN observation TEXT",
+        }
+
     if "provider_registrations" in table_names:
         table_columns_sql["provider_registrations"] = {
             "username": "ALTER TABLE toolbox.provider_registrations ADD COLUMN username VARCHAR(100) NOT NULL DEFAULT ''",

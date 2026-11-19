@@ -1,10 +1,10 @@
 {# Fila de producto para el conteo de una orden (HTMX).
    Requiere: row (dict del servicio get_order_rows) #}
 <tr id="{{ row.row_id }}">
-  <td class="text-nowrap">
+  <td class="text-nowrap" data-label="Código">
     <span class="fw-semibold">{{ row.product.code }}</span>
   </td>
-  <td>
+  <td data-label="Producto">
     {{ row.product.description }}
     {% if row.department_label %}
       <div class="small text-body-secondary">{{ row.department_label }}</div>
@@ -13,8 +13,8 @@
       <div class="small text-body-secondary">{{ row.unit_label }}</div>
     {% endif %}
   </td>
-  <td class="text-end text-nowrap d-none d-md-table-cell">{{ "%.2f"|format(row.system_qty) }}</td>
-  <td class="text-nowrap" style="min-width: 170px;">
+  <td class="text-end text-nowrap" data-label="Sistema">{{ "%.2f"|format(row.system_qty) }}</td>
+  <td class="text-nowrap" data-label="Contado">
     {% if row.editable %}
       <form class="d-flex align-items-center gap-1 m-0"
             hx-post="{{ url_for('product_counter.order_count', order_id=row.order_id) }}"
@@ -43,7 +43,7 @@
       <span class="badge text-bg-warning ms-1">Bloqueado</span>
     {% endif %}
   </td>
-  <td class="text-end text-nowrap d-none d-sm-table-cell">
+  <td class="text-end text-nowrap" data-label="Diferencia">
     {% set diff = row.my_count.difference if row.my_count else None %}
     {% if diff is not none %}
       {% if diff > 0 %}
@@ -57,7 +57,7 @@
       <span class="text-body-secondary">—</span>
     {% endif %}
   </td>
-  <td class="text-nowrap">
+  <td class="text-nowrap" data-label="Estado">
     {% if row.open_conflict %}
       <a href="{{ url_for('product_counter.conflicts') }}" class="badge text-bg-warning text-decoration-none">
         Conflicto
@@ -67,7 +67,7 @@
     {% elif row.item.status == "COUNTED" %}
       {% if row.item.counted_by %}
         <span class="badge text-bg-success">Contado</span>
-        <span class="d-none d-lg-inline small text-body-secondary ms-1">por {{ row.item.counted_by }}</span>
+        <span class="small text-body-secondary ms-1">por {{ row.item.counted_by }}</span>
       {% else %}
         <span class="badge text-bg-success">Contado</span>
       {% endif %}
@@ -75,7 +75,7 @@
       <span class="badge text-bg-secondary">Pendiente</span>
     {% endif %}
   </td>
-  <td class="text-nowrap d-none d-lg-table-cell">
+  <td class="text-nowrap" data-label="Otros conteos">
     {% if row.other_counts %}
       {% for c in row.other_counts %}
         <span class="badge {% if row.open_conflict %}text-bg-warning{% else %}text-bg-light border{% endif %}">
@@ -88,4 +88,17 @@
       <span class="text-body-secondary small">—</span>
     {% endif %}
   </td>
+  {% if can_manage and row.item.status in ("PENDING", "COUNTED") and order.status in ("PENDING", "IN_PROGRESS") %}
+    <td class="text-end" data-label="Acciones">
+      {% if row.item.status == "COUNTED" or row.all_counts %}
+        <span class="small text-body-secondary" title="No se quita para conservar el historial">Ya contado</span>
+      {% else %}
+        <form method="post" class="m-0"
+              action="{{ url_for('product_counter.order_remove_product', order_id=order.id, product_code=row.product.code) }}"
+              onsubmit="return confirm('¿Quitar este producto de la orden?');">
+          <button type="submit" class="btn btn-outline-danger btn-sm">Quitar</button>
+        </form>
+      {% endif %}
+    </td>
+  {% endif %}
 </tr>

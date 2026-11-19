@@ -11,58 +11,50 @@
 {% endblock %}
 
 {% block content %}
-<style>
-  .pc-card { transition: transform .2s ease, box-shadow .2s ease; }
-  .pc-card:hover { transform: translateY(-2px); box-shadow: 0 .6rem 1.5rem rgba(0,0,0,.12); }
-  .pc-step { font-size: .8rem; font-weight: 600; letter-spacing: .05em; }
-  .pc-progress-track { height: .75rem; }
-  .pc-title { font-size: 1.35rem; }
-  .pc-stat { border-left: 3px solid transparent; }
-  .pc-stat .h3 { line-height: 1.1; }
-  @media (min-width: 768px) { .pc-title { font-size: 1.75rem; } }
-</style>
-
 <div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
-  <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
-    <div>
-      <h1 class="fw-semibold text-body mb-1 pc-title">
-        {% if is_supervisor_page %}Panel del supervisor{% else %}Contador de Productos{% endif %}
-      </h1>
-      <p class="text-body-secondary mb-0">
-        {% if is_supervisor_page %}
-          Crea órdenes, supervisa conflictos y aprueba reportes desde un solo lugar.
-        {% else %}
-          Elige cómo trabajar en el inventario del período actual.
-        {% endif %}
-      </p>
+  {# ===== Cabecera del módulo ===== #}
+  <div class="pc-hero">
+    <div class="pc-hero__main">
+      <span class="pc-hero__icon" aria-hidden="true">
+        <svg fill="currentColor" viewBox="0 0 24 24"><path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/></svg>
+      </span>
+      <div class="pc-hero__body">
+        <h1 class="pc-hero__title">
+          {% if is_supervisor_page %}Panel del supervisor{% else %}Contador de Productos{% endif %}
+        </h1>
+        <p class="pc-hero__subtitle">
+          {% if is_supervisor_page %}
+            Crea órdenes, supervisa conflictos y aprueba reportes desde un solo lugar.
+          {% else %}
+            Elige cómo trabajar en el inventario del período actual.
+          {% endif %}
+        </p>
+      </div>
     </div>
-    <span class="badge text-bg-light border px-3 py-2">{{ role_label }}</span>
   </div>
 
-  {# Período activo #}
-  <div class="card border border-secondary-subtle bg-body shadow-sm mb-3">
-    <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
-      <div>
-        <div class="small text-body-secondary fw-semibold text-uppercase">Período activo</div>
-        <div class="fw-semibold text-body mb-0">
-          {{ period.name }} &middot; {{ period.date_from.strftime("%d") }}&ndash;{{ period.date_to.strftime("%d %b") }}
-        </div>
+  {# Período activo — barra de telemetría de taller #}
+  <div class="pc-workbench-bar mb-3">
+    <div>
+      <div class="pc-workbench-bar__eyebrow">Período activo de inventario</div>
+      <div class="pc-workbench-bar__title">
+        {{ period.name }} &middot; {{ period.date_from.strftime("%d") }}&ndash;{{ period.date_to.strftime("%d %b") }}
       </div>
-      <div class="d-flex align-items-center gap-2 flex-wrap">
-        <span class="badge text-bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-2">
-          {% if period.status == "OPEN" %}En curso{% else %}Cerrado{% endif %}
-        </span>
-        {% if is_supervisor_page and period.status == "OPEN" %}
-          <button type="button" class="btn btn-outline-primary btn-sm"
-                  data-bs-toggle="modal" data-bs-target="#pc-edit-period">
-            Editar período
-          </button>
-          <button type="button" class="btn btn-outline-danger btn-sm"
-                  data-bs-toggle="modal" data-bs-target="#pc-close-period">
-            Cerrar período
-          </button>
-        {% endif %}
-      </div>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <span class="pc-pill {% if period.status == 'OPEN' %}pc-pill--ok{% else %}pc-pill--steel{% endif %}">
+        {% if period.status == "OPEN" %}En curso{% else %}Cerrado{% endif %}
+      </span>
+      {% if is_supervisor_page and period.status == "OPEN" %}
+        <button type="button" class="btn btn-outline-primary btn-sm"
+                data-bs-toggle="modal" data-bs-target="#pc-edit-period">
+          Editar período
+        </button>
+        <button type="button" class="btn btn-outline-danger btn-sm"
+                data-bs-toggle="modal" data-bs-target="#pc-close-period">
+          Cerrar período
+        </button>
+      {% endif %}
     </div>
   </div>
 
@@ -94,48 +86,56 @@
       <div class="row g-3 mb-3">
         {% if stats.pending_reports %}
           <div class="col-12 col-md-6 col-xl-3">
-            <a href="{{ url_for('product_counter.reports', status='PENDING_REVIEW') }}" class="text-decoration-none">
-              <div class="card h-100 border-warning bg-warning-subtle pc-card">
-                <div class="card-body py-3 d-flex align-items-center gap-3">
-                  <span class="h2 fw-bold text-warning mb-0">{{ stats.pending_reports }}</span>
-                  <span class="small fw-semibold text-warning-emphasis">reporte(s) esperando tu aprobación</span>
-                </div>
+            <a href="{{ url_for('product_counter.reports', status='PENDING_REVIEW') }}" class="pc-card--link">
+              <div class="pc-stat pc-stat--warn">
+                <span class="pc-stat__icon" aria-hidden="true"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg></span>
+                <span class="pc-stat__body">
+                  <strong class="pc-stat__num">{{ stats.pending_reports }}</strong>
+                  <span class="pc-stat__label">reporte(s) esperando tu aprobación</span>
+                </span>
+                <span class="pc-stat__go" aria-hidden="true">&rarr;</span>
               </div>
             </a>
           </div>
         {% endif %}
         {% if stats.open_conflicts %}
           <div class="col-12 col-md-6 col-xl-3">
-            <a href="{{ url_for('product_counter.conflicts', status='OPEN') }}" class="text-decoration-none">
-              <div class="card h-100 border-danger bg-danger-subtle pc-card">
-                <div class="card-body py-3 d-flex align-items-center gap-3">
-                  <span class="h2 fw-bold text-danger mb-0">{{ stats.open_conflicts }}</span>
-                  <span class="small fw-semibold text-danger-emphasis">conflicto(s) abiertos por resolver</span>
-                </div>
+            <a href="{{ url_for('product_counter.conflicts', status='OPEN') }}" class="pc-card--link">
+              <div class="pc-stat pc-stat--danger">
+                <span class="pc-stat__icon" aria-hidden="true"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg></span>
+                <span class="pc-stat__body">
+                  <strong class="pc-stat__num">{{ stats.open_conflicts }}</strong>
+                  <span class="pc-stat__label">conflicto(s) abiertos por resolver</span>
+                </span>
+                <span class="pc-stat__go" aria-hidden="true">&rarr;</span>
               </div>
             </a>
           </div>
         {% endif %}
         {% if stats.active_orders %}
           <div class="col-12 col-md-6 col-xl-3">
-            <a href="{{ url_for('product_counter.orders', status='IN_PROGRESS') }}" class="text-decoration-none">
-              <div class="card h-100 border-primary bg-primary-subtle pc-card">
-                <div class="card-body py-3 d-flex align-items-center gap-3">
-                  <span class="h2 fw-bold text-primary mb-0">{{ stats.active_orders }}</span>
-                  <span class="small fw-semibold text-primary-emphasis">orden(es) en curso con el equipo</span>
-                </div>
+            <a href="{{ url_for('product_counter.order_history', status='IN_PROGRESS') }}" class="pc-card--link">
+              <div class="pc-stat pc-stat--info">
+                <span class="pc-stat__icon" aria-hidden="true"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M20 2H4c-1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.69V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.7c.57-.35 1-.97 1-1.69V4c0-1.1-1-2-2-2zm-5 12H9v-2h6v2zm5-7H4V4h16v3z"/></svg></span>
+                <span class="pc-stat__body">
+                  <strong class="pc-stat__num">{{ stats.active_orders }}</strong>
+                  <span class="pc-stat__label">orden(es) en curso con el equipo</span>
+                </span>
+                <span class="pc-stat__go" aria-hidden="true">&rarr;</span>
               </div>
             </a>
           </div>
         {% endif %}
         {% if stats.due_products %}
           <div class="col-12 col-md-6 col-xl-3">
-            <a href="{{ url_for('product_counter.due', status='due') }}" class="text-decoration-none">
-              <div class="card h-100 border-info bg-info-subtle pc-card">
-                <div class="card-body py-3 d-flex align-items-center gap-3">
-                  <span class="h2 fw-bold text-info-emphasis mb-0">{{ stats.due_products }}</span>
-                  <span class="small fw-semibold text-info-emphasis">producto(s) por contar en este período</span>
-                </div>
+            <a href="{{ url_for('product_counter.due', status='due') }}" class="pc-card--link">
+              <div class="pc-stat pc-stat--signal">
+                <span class="pc-stat__icon" aria-hidden="true"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/></svg></span>
+                <span class="pc-stat__body">
+                  <strong class="pc-stat__num">{{ stats.due_products }}</strong>
+                  <span class="pc-stat__label">producto(s) por contar en este período</span>
+                </span>
+                <span class="pc-stat__go" aria-hidden="true">&rarr;</span>
               </div>
             </a>
           </div>
@@ -147,46 +147,32 @@
       </div>
     {% endif %}
   {% else %}
-    {% if stats.orders_assigned or stats.returned_reports or stats.due_products %}
+    {% if stats.orders_assigned or stats.returned_reports %}
       <div class="row g-3 mb-3">
         {% if stats.orders_assigned %}
           <div class="col-12 col-md-4">
-            <a href="{{ url_for('product_counter.orders') }}" class="text-decoration-none">
-              <div class="card h-100 border-primary bg-primary-subtle pc-card">
-                <div class="card-body py-3 d-flex align-items-center gap-3">
-                  <span class="h2 fw-bold text-primary mb-0">{{ stats.orders_assigned }}</span>
-                  <span class="small fw-semibold text-primary-emphasis">
-                    orden(es) asignadas a ti &mdash; tócalas para empezar a contar
-                  </span>
-                </div>
+            <a href="{{ url_for('product_counter.order_history') }}" class="pc-card--link">
+              <div class="pc-stat pc-stat--info">
+                <span class="pc-stat__icon" aria-hidden="true"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M20 2H4c-1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.69V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.7c.57-.35 1-.97 1-1.69V4c0-1.1-1-2-2-2zm-5 12H9v-2h6v2zm5-7H4V4h16v3z"/></svg></span>
+                <span class="pc-stat__body">
+                  <strong class="pc-stat__num">{{ stats.orders_assigned }}</strong>
+                  <span class="pc-stat__label">orden(es) asignadas a ti &mdash; tócalas para empezar a contar</span>
+                </span>
+                <span class="pc-stat__go" aria-hidden="true">&rarr;</span>
               </div>
             </a>
           </div>
         {% endif %}
         {% if stats.returned_reports %}
           <div class="col-12 col-md-4">
-            <a href="{{ url_for('product_counter.reports', status='RETURNED') }}" class="text-decoration-none">
-              <div class="card h-100 border-warning bg-warning-subtle pc-card">
-                <div class="card-body py-3 d-flex align-items-center gap-3">
-                  <span class="h2 fw-bold text-warning mb-0">{{ stats.returned_reports }}</span>
-                  <span class="small fw-semibold text-warning-emphasis">
-                    reporte(s) devueltos con observaciones &mdash; corrige y reenvía
-                  </span>
-                </div>
-              </div>
-            </a>
-          </div>
-        {% endif %}
-        {% if stats.due_products %}
-          <div class="col-12 col-md-4">
-            <a href="{{ url_for('product_counter.due', status='due') }}" class="text-decoration-none">
-              <div class="card h-100 border-info bg-info-subtle pc-card">
-                <div class="card-body py-3 d-flex align-items-center gap-3">
-                  <span class="h2 fw-bold text-info-emphasis mb-0">{{ stats.due_products }}</span>
-                  <span class="small fw-semibold text-info-emphasis">
-                    producto(s) por contar &mdash; revisa la lista y cuenta
-                  </span>
-                </div>
+            <a href="{{ url_for('product_counter.reports', status='RETURNED') }}" class="pc-card--link">
+              <div class="pc-stat pc-stat--warn">
+                <span class="pc-stat__icon" aria-hidden="true"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg></span>
+                <span class="pc-stat__body">
+                  <strong class="pc-stat__num">{{ stats.returned_reports }}</strong>
+                  <span class="pc-stat__label">reporte(s) devueltos con observaciones &mdash; corrige y reenvía</span>
+                </span>
+                <span class="pc-stat__go" aria-hidden="true">&rarr;</span>
               </div>
             </a>
           </div>
@@ -197,162 +183,118 @@
 
   {% if is_supervisor_page %}
     {# ===== Supervisor: accesos directos ===== #}
+    <div class="pc-section-label">Flujo de trabajo</div>
     <div class="row g-3 mb-3">
       <div class="col-12 col-md-6 col-xl-3">
-        <div class="card h-100 border-success-subtle bg-success-subtle pc-card">
-          <div class="card-body d-flex flex-column">
-            <span class="pc-step text-success mb-2">01 &middot; CREAR</span>
-            <h5 class="card-title fw-semibold">Nueva orden</h5>
-            <p class="card-text text-body-secondary small flex-grow-1">
-              Busca productos en el catálogo, elige depósito y asigna al contador.
-            </p>
-            <a href="{{ url_for('product_counter.orders') }}#new-order"
-               class="btn btn-success d-grid d-md-block align-self-stretch align-md-self-start">
-              Crear orden
-            </a>
+        <div class="pc-step-card">
+          <div class="pc-step-card__top">
+            <span class="pc-step-card__num">01</span>
+            <span class="pc-step-card__icon" aria-hidden="true"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zM8 15h8v2H8zm0-4h8v2H8z"/></svg></span>
           </div>
+          <h5 class="pc-step-card__title">Crear orden</h5>
+          <p class="pc-step-card__text">
+            Busca productos en el catálogo, elige depósito y asigna al contador.
+          </p>
+          <a href="{{ url_for('product_counter.orders') }}#new-order"
+             class="btn btn-primary d-grid">Nueva orden</a>
         </div>
       </div>
       <div class="col-12 col-md-6 col-xl-3">
-        <div class="card h-100 border-primary-subtle bg-primary-subtle pc-card">
-          <div class="card-body d-flex flex-column">
-            <span class="pc-step text-primary mb-2">02 &middot; SEGUIR</span>
-            <h5 class="card-title fw-semibold">Órdenes</h5>
-            <p class="card-text text-body-secondary small flex-grow-1">
-              Revisa avance, colaboradores y envíos del equipo.
-              {% if stats.active_orders %}<strong>{{ stats.active_orders }} activas</strong>{% endif %}
-            </p>
-            <a href="{{ url_for('product_counter.orders') }}"
-               class="btn btn-outline-primary d-grid d-md-block align-self-stretch align-md-self-start">Ver órdenes</a>
+        <div class="pc-step-card">
+          <div class="pc-step-card__top">
+            <span class="pc-step-card__num">02</span>
+            <span class="pc-step-card__icon" aria-hidden="true"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M20 2H4c-1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.69V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.7c.57-.35 1-.97 1-1.69V4c0-1.1-1-2-2-2zm-5 12H9v-2h6v2zm5-7H4V4h16v3z"/></svg></span>
           </div>
+          <h5 class="pc-step-card__title">Seguir órdenes</h5>
+          <p class="pc-step-card__text">
+            Revisa el avance, los colaboradores y los envíos del equipo.
+          </p>
+          <a href="{{ url_for('product_counter.order_history') }}"
+             class="btn btn-outline-primary d-grid">Ver órdenes</a>
         </div>
       </div>
       <div class="col-12 col-md-6 col-xl-3">
-        <div class="card h-100 border-warning-subtle bg-warning-subtle pc-card">
-          <div class="card-body d-flex flex-column">
-            <span class="pc-step text-warning mb-2">03 &middot; RESOLVER</span>
-            <h5 class="card-title fw-semibold">Conflictos</h5>
-            <p class="card-text text-body-secondary small flex-grow-1">
-              Define la cantidad oficial cuando dos conteos no coinciden.
-              {% if stats.open_conflicts %}<strong class="text-warning">{{ stats.open_conflicts }} abiertos</strong>{% endif %}
-            </p>
-            <a href="{{ url_for('product_counter.conflicts') }}"
-               class="btn btn-outline-warning d-grid d-md-block align-self-stretch align-md-self-start">Ver conflictos</a>
+        <div class="pc-step-card">
+          <div class="pc-step-card__top">
+            <span class="pc-step-card__num">03</span>
+            <span class="pc-step-card__icon" aria-hidden="true"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg></span>
           </div>
+          <h5 class="pc-step-card__title">Resolver conflictos</h5>
+          <p class="pc-step-card__text">
+            Define la cantidad oficial cuando dos conteos no coinciden.
+          </p>
+          <a href="{{ url_for('product_counter.conflicts') }}"
+             class="btn btn-outline-secondary d-grid">Ver conflictos</a>
         </div>
       </div>
       <div class="col-12 col-md-6 col-xl-3">
-        <div class="card h-100 border-secondary-subtle bg-body-tertiary pc-card">
-          <div class="card-body d-flex flex-column">
-            <span class="pc-step text-body-secondary mb-2">04 &middot; APROBAR</span>
-            <h5 class="card-title fw-semibold">Reportes</h5>
-            <p class="card-text text-body-secondary small flex-grow-1">
-              Aprueba o devuelve los conteos enviados.
-              {% if stats.pending_reports %}<strong class="text-warning">{{ stats.pending_reports }} por revisar</strong>{% endif %}
-            </p>
-            <a href="{{ url_for('product_counter.reports') }}"
-               class="btn btn-outline-secondary d-grid d-md-block align-self-stretch align-md-self-start">Ver reportes</a>
+        <div class="pc-step-card">
+          <div class="pc-step-card__top">
+            <span class="pc-step-card__num">04</span>
+            <span class="pc-step-card__icon" aria-hidden="true"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2zm0 15l-5-2.18L7 18V5h10v13z"/></svg></span>
           </div>
+          <h5 class="pc-step-card__title">Aprobar reportes</h5>
+          <p class="pc-step-card__text">
+            Aprueba o devuelve los conteos enviados.
+          </p>
+          <a href="{{ url_for('product_counter.reports') }}"
+             class="btn btn-outline-secondary d-grid">Ver reportes</a>
         </div>
       </div>
     </div>
 
-    {# Supervisor: estadísticas del período #}
-    <div class="row g-3 mb-3">
-      <div class="col-6 col-lg-3">
-        <div class="card h-100 border-secondary-subtle bg-body shadow-sm pc-stat" style="border-left-color: var(--bs-primary);">
-          <div class="card-body py-3">
-            <div class="small text-body-secondary">Órdenes activas</div>
-            <div class="h3 fw-semibold text-primary mb-0">{{ stats.active_orders }}</div>
-          </div>
-        </div>
-      </div>
-      <div class="col-6 col-lg-3">
-        <div class="card h-100 border-secondary-subtle bg-body shadow-sm pc-stat" style="border-left-color: var(--bs-warning);">
-          <div class="card-body py-3">
-            <div class="small text-body-secondary">Reportes por revisar</div>
-            <div class="h3 fw-semibold text-warning mb-0">{{ stats.pending_reports }}</div>
-          </div>
-        </div>
-      </div>
-      <div class="col-6 col-lg-3">
-        <div class="card h-100 border-secondary-subtle bg-body shadow-sm pc-stat" style="border-left-color: var(--bs-danger);">
-          <div class="card-body py-3">
-            <div class="small text-body-secondary">Conflictos abiertos</div>
-            <div class="h3 fw-semibold text-danger mb-0">{{ stats.open_conflicts }}</div>
-          </div>
-        </div>
-      </div>
-      <div class="col-6 col-lg-3">
-        <div class="card h-100 border-secondary-subtle bg-body shadow-sm pc-stat" style="border-left-color: var(--bs-success);">
-          <div class="card-body py-3">
-            <div class="small text-body-secondary">Contados</div>
-            <div class="h3 fw-semibold text-success mb-0">{{ stats.percent }}%</div>
-          </div>
-        </div>
-      </div>
-    </div>
   {% else %}
     {# ===== Contador: tres accesos principales ===== #}
+    <div class="pc-section-label">Cómo trabajar hoy</div>
     <div class="row g-3 mb-3">
       <div class="col-12 col-md-4">
-        <div class="card h-100 border-primary-subtle bg-primary-subtle pc-card">
-          <div class="card-body d-flex flex-column">
-            <span class="pc-step text-primary mb-2">01</span>
-            <h5 class="card-title fw-semibold">Inventario libre</h5>
-            <p class="card-text text-body-secondary flex-grow-1">Selecciona productos y confirma el conteo a tu ritmo.</p>
-            <a href="{{ url_for('product_counter.free_inventory') }}" class="btn btn-primary d-grid d-md-block align-self-stretch align-md-self-start">Iniciar conteo</a>
+        <div class="pc-step-card">
+          <div class="pc-step-card__top">
+            <span class="pc-step-card__num">01</span>
+            <span class="pc-step-card__icon" aria-hidden="true"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M3 5v14h18V5H3zm4 2v2H5V7h2zm-2 8v-2h2v2H5zm4-6v6h2V9H9zm4 0v6h2V9h-2zm4-2v2h-2V7h2zm2 8v-2h2v2h-2z"/></svg></span>
           </div>
+          <h5 class="pc-step-card__title">Inventario libre</h5>
+          <p class="pc-step-card__text">Selecciona productos y confirma el conteo a tu ritmo.</p>
+          <a href="{{ url_for('product_counter.free_inventory') }}" class="btn btn-primary d-grid">Iniciar conteo</a>
         </div>
       </div>
       <div class="col-12 col-md-4">
-        <div class="card h-100 border-secondary-subtle bg-body-tertiary pc-card">
-          <div class="card-body d-flex flex-column">
-            <span class="pc-step text-body-secondary mb-2">02</span>
-            <h5 class="card-title fw-semibold">Órdenes de inventario</h5>
-            <p class="card-text text-body-secondary flex-grow-1">Consulta tus asignaciones o colabora en una orden del equipo.</p>
-            <a href="{{ url_for('product_counter.orders') }}" class="btn btn-outline-secondary d-grid d-md-block align-self-stretch align-md-self-start">
-              Ver órdenes
-              {% if stats.orders_assigned %}<span class="badge text-bg-primary ms-1">{{ stats.orders_assigned }}</span>{% endif %}
-            </a>
+        <div class="pc-step-card">
+          <div class="pc-step-card__top">
+            <span class="pc-step-card__num">02</span>
+            <span class="pc-step-card__icon" aria-hidden="true"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M20 2H4c-1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.69V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.7c.57-.35 1-.97 1-1.69V4c0-1.1-1-2-2-2zm-5 12H9v-2h6v2zm5-7H4V4h16v3z"/></svg></span>
           </div>
+          <h5 class="pc-step-card__title">Órdenes de inventario</h5>
+          <p class="pc-step-card__text">Consulta tus asignaciones o colabora en una orden del equipo.</p>
+          <a href="{{ url_for('product_counter.order_history') }}" class="btn btn-outline-primary d-grid">
+            Ver órdenes
+          </a>
         </div>
       </div>
       <div class="col-12 col-md-4">
-        <div class="card h-100 border-secondary-subtle bg-body-tertiary pc-card">
-          <div class="card-body d-flex flex-column">
-            <span class="pc-step text-body-secondary mb-2">03</span>
-            <h5 class="card-title fw-semibold">Historial de conteos</h5>
-            <p class="card-text text-body-secondary flex-grow-1">Revisa productos contados, pendientes y resultados de períodos anteriores.</p>
-            <a href="{{ url_for('product_counter.history') }}" class="btn btn-outline-secondary d-grid d-md-block align-self-stretch align-md-self-start">Consultar historial</a>
+        <div class="pc-step-card">
+          <div class="pc-step-card__top">
+            <span class="pc-step-card__num">03</span>
+            <span class="pc-step-card__icon" aria-hidden="true"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg></span>
           </div>
+          <h5 class="pc-step-card__title">Historial de conteos</h5>
+          <p class="pc-step-card__text">Revisa productos contados, pendientes y resultados de períodos anteriores.</p>
+          <a href="{{ url_for('product_counter.history') }}" class="btn btn-outline-secondary d-grid">Consultar historial</a>
         </div>
       </div>
     </div>
   {% endif %}
 
-  {# Accesos rápidos secundarios #}
-  <div class="d-flex flex-wrap gap-2 mb-3">
-    <a href="{{ url_for('product_counter.due', status='due') }}" class="btn btn-outline-info btn-sm">
-      Por contar
-      {% if stats.due_products %}<span class="badge text-bg-info ms-1">{{ stats.due_products }}</span>{% endif %}
+  {# Accesos complementarios: enlaces que no están en el flujo principal. #}
+  <div class="pc-quick-links mb-3" aria-label="Accesos complementarios">
+    <a href="{{ url_for('product_counter.due', status='due') }}" class="btn btn-outline-secondary btn-sm">
+      Conteo libre{% if stats.due_products %} ({{ stats.due_products }}){% endif %}
     </a>
-    <a href="{{ url_for('product_counter.reports') }}" class="btn btn-outline-primary btn-sm">
-      Reportes
-      {% set report_badge = stats.pending_reports if is_supervisor_page else stats.returned_reports %}
-      {% if report_badge %}<span class="badge text-bg-warning ms-1">{{ report_badge }}</span>{% endif %}
-    </a>
-    <a href="{{ url_for('product_counter.conflicts') }}" class="btn btn-outline-warning btn-sm">
-      <svg width="14" height="14" class="me-1" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20"><path d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"/></svg>
-      Conflictos
-      {% if stats.open_conflicts %}<span class="badge text-bg-warning ms-1">{{ stats.open_conflicts }}</span>{% endif %}
-    </a>
-    <a href="{{ url_for('product_counter.history') }}" class="btn btn-outline-secondary btn-sm">Historial</a>
     {% if is_supervisor_page %}
-      <a href="{{ url_for('product_counter.settings') }}" class="btn btn-outline-secondary btn-sm">
-        <svg width="14" height="14" class="me-1" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.53 1.53 0 01-2.28.94c-1.35-.83-2.9.74-2.07 2.1.14.25.29.5.45.74.16.24.31.48.45.73.28.5.02 1.17-.58 1.45-.15.07-.3.15-.45.23-1.35.83-.74 2.9.87 2.9 1.56 0 1.56 2.6 0 2.98-.94.38-1.56.07-2.07-.94-.14-.25-.29-.5-.45-.74a4.3 4.3 0 00-.45-.73c-.28-.5-.02-1.17.58-1.45.15-.08.3-.16.45-.24 1.35-.83.74-2.9-.87-2.9zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"/></svg>
-        Configuración
-      </a>
+      <a href="{{ url_for('product_counter.history') }}" class="btn btn-outline-secondary btn-sm">Historial</a>
+      <a href="{{ url_for('product_counter.settings') }}" class="btn btn-outline-secondary btn-sm">Configuración</a>
+    {% else %}
+      <a href="{{ url_for('product_counter.reports') }}" class="btn btn-outline-secondary btn-sm">Mis reportes</a>
     {% endif %}
   </div>
 
@@ -367,13 +309,12 @@
         </span>
         <span class="fw-semibold text-warning">{{ stats.percent }} %</span>
       </div>
-      <div class="progress pc-progress-track mb-3">
+      <div class="progress pc-progress-track pc-ruler-progress mb-3">
         <div class="progress-bar bg-warning" role="progressbar" style="width: {{ stats.percent }}%"
              aria-valuenow="{{ stats.percent }}" aria-valuemin="0" aria-valuemax="100"></div>
       </div>
       <div class="d-flex justify-content-between small text-body-secondary flex-wrap gap-2">
         <span>{{ stats.pending_products }} pendientes de contar</span>
-        <span>{{ stats.orders_assigned }} órdenes asignadas a ti</span>
       </div>
     </div>
   </div>

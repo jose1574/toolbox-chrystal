@@ -6,78 +6,83 @@
     {"label": "Inicio", "url": url_for("main.index")},
     {"label": "Inventario", "url": url_for("inventory.index")},
     {"label": "Contador de productos", "url": url_for("product_counter.panel")},
-    {"label": "Órdenes", "url": url_for("product_counter.orders")},
+    {"label": "Historial de órdenes", "url": url_for("product_counter.order_history")},
     {"label": order.code, "url": None}
   ] %}
   {% include "product_counter/partials/page_header.html" %}
 {% endblock %}
 
 {% block content %}
-<style>
-  .pc-table thead th { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
-  .pc-table tbody td { vertical-align: middle; }
-  .pc-title { font-size: 1.35rem; }
-  @media (min-width: 768px) { .pc-title { font-size: 1.75rem; } }
-</style>
-
 <div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
   {# Encabezado #}
-  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
-    <div>
-      <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-        <span class="badge text-bg-dark">{{ order.code }}</span>
-        {% if order.status == "PENDING" %}
-          <span class="badge text-bg-secondary">Pendiente</span>
-        {% elif order.status == "IN_PROGRESS" %}
-          <span class="badge text-bg-primary">En curso</span>
-        {% elif order.status == "SUBMITTED" %}
-          <span class="badge text-bg-info">Por revisar</span>
-        {% elif order.status == "COMPLETED" %}
-          <span class="badge text-bg-success">Completada</span>
-        {% endif %}
-        <span class="badge text-bg-light border">{{ order_status_label }}</span>
+  <div class="pc-hero">
+    <div class="pc-hero__main">
+      <span class="pc-hero__icon" aria-hidden="true">
+        <svg fill="currentColor" viewBox="0 0 24 24"><path d="M20 2H4c-1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.69V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.7c.57-.35 1-.97 1-1.69V4c0-1.1-1-2-2-2zm-5 12H9v-2h6v2zm5-7H4V4h16v3z"/></svg>
+      </span>
+      <div class="pc-hero__body">
+        <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+          <span class="pc-code">{{ order.code }}</span>
+          {% if order.status == "PENDING" %}
+            <span class="pc-pill pc-pill--steel">Pendiente</span>
+          {% elif order.status == "IN_PROGRESS" %}
+            <span class="pc-pill pc-pill--info">En curso</span>
+          {% elif order.status == "SUBMITTED" %}
+            <span class="pc-pill pc-pill--signal">Por revisar</span>
+          {% elif order.status == "COMPLETED" %}
+            <span class="pc-pill pc-pill--ok">Completada</span>
+          {% endif %}
+        </div>
+        <h1 class="pc-hero__title">{{ order.name }}</h1>
+        <p class="pc-hero__subtitle small">
+          Depósito <strong>{{ store.description if store else order.store_code }}</strong>
+          &middot; Asignada a <strong>{{ order.assigned_to }}</strong>
+          &middot; Creada {{ order.created_at.strftime("%d/%m/%Y %H:%M") }}
+        </p>
       </div>
-      <h1 class="fw-semibold text-body mb-1 pc-title">{{ order.name }}</h1>
-      <p class="text-body-secondary mb-0 small">
-        Depósito <strong>{{ store.description if store else order.store_code }}</strong>
-        &middot; Asignada a <strong>{{ order.assigned_to }}</strong>
-        &middot; Creada {{ order.created_at.strftime("%d/%m/%Y %H:%M") }}
-      </p>
     </div>
-    {% if can_join %}
-      <form method="post" action="{{ url_for('product_counter.order_join', order_id=order.id) }}" class="m-0">
-        <button type="submit" class="btn btn-primary btn-sm">Unirme y colaborar</button>
-      </form>
-    {% elif order.status in ("PENDING", "IN_PROGRESS") %}
-      <form method="post" action="{{ url_for('product_counter.order_submit', order_id=order.id) }}"
-            class="m-0"
-            onsubmit="return confirm('Se enviará la orden al supervisor con las operaciones de ajuste pendientes. ¿Continuar?');">
-        <button type="submit" class="btn btn-success btn-sm" {% if not ready_to_submit %}disabled{% endif %}>
-          Enviar al supervisor
-        </button>
-      </form>
-    {% endif %}
+    <div class="pc-hero__actions">
+      {% if can_submit and order.status in ("PENDING", "IN_PROGRESS") %}
+        <form method="post" action="{{ url_for('product_counter.order_submit', order_id=order.id) }}"
+              class="m-0"
+              onsubmit="return confirm('Se enviará la orden al supervisor con las operaciones de ajuste pendientes. ¿Continuar?');">
+          <button type="submit" class="btn btn-primary btn-sm" {% if not ready_to_submit %}disabled{% endif %}>
+            Enviar al supervisor
+          </button>
+        </form>
+      {% endif %}
+      <a href="{{ url_for('product_counter.order_print', order_id=order.id) }}"
+         class="btn btn-outline-secondary btn-sm" target="_blank" rel="noopener">
+        Imprimir orden
+      </a>
+    </div>
   </div>
 
   {% if not ready_to_submit and order.status in ("PENDING", "IN_PROGRESS") %}
-    <div class="alert alert-secondary py-2 small d-flex align-items-center gap-2" role="alert">
+    <div class="pc-hint mb-3" role="alert">
       <svg width="16" height="16" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
-      {{ submit_reason }}
+      <span>{{ submit_reason }}</span>
+    </div>
+  {% endif %}
+
+  {% if not can_submit and order.status in ("PENDING", "IN_PROGRESS") %}
+    <div class="pc-hint mb-3" role="status">
+      Estás colaborando en esta orden. El contador asignado o un supervisor la enviará cuando el conteo esté completo.
     </div>
   {% endif %}
 
   <div class="row g-3 mb-3">
     {# Colaboradores #}
     <div class="col-12 col-lg-6">
-      <div class="card border border-secondary-subtle bg-body shadow-sm h-100">
+      <div class="card h-100">
+        <div class="card-header">Colaboradores</div>
         <div class="card-body">
-          <h6 class="fw-semibold text-body mb-2">Colaboradores</h6>
           <div class="d-flex flex-wrap gap-1 mb-2">
-            <span class="badge text-bg-primary">{{ order.assigned_to }} (asignatario)</span>
+            <span class="pc-pill pc-pill--signal">{{ order.assigned_to }} (asignatario)</span>
             {% for c in collaborators %}
-              <span class="badge text-bg-light border">{{ c.code }} — {{ c.description }}</span>
+              <span class="pc-pill pc-pill--steel">{{ c.code }} — {{ c.description }}</span>
             {% else %}
-              <span class="small text-body-secondary">Sin colaboradores.</span>
+              <span class="small" style="color: var(--pc-muted);">Sin colaboradores.</span>
             {% endfor %}
           </div>
           {% if can_manage and order.status in ("PENDING", "IN_PROGRESS") %}
@@ -99,9 +104,9 @@
     {# Agregar productos (solo supervisor) #}
     {% if can_manage and order.status in ("PENDING", "IN_PROGRESS") %}
       <div class="col-12 col-lg-6">
-        <div class="card border border-secondary-subtle bg-body shadow-sm h-100">
+        <div class="card h-100">
+          <div class="card-header">Agregar productos</div>
           <div class="card-body">
-            <h6 class="fw-semibold text-body mb-2">Agregar productos</h6>
             <form method="post" action="{{ url_for('product_counter.order_add_products', order_id=order.id) }}">
               <div class="d-flex gap-2">
                 <textarea class="form-control form-control-sm font-monospace" name="products" rows="2"
@@ -115,45 +120,118 @@
     {% endif %}
   </div>
 
-  {# Tabla de conteo #}
-  <div class="card border border-secondary-subtle bg-body shadow-sm">
-    <div class="card-header bg-body d-flex justify-content-between align-items-center flex-wrap gap-2">
-      <span class="fw-semibold">Productos de la orden</span>
-      <span class="small text-body-secondary">
+  {# Conteo compacto: una sola acción por producto, igual que inventario libre. #}
+  <div class="pc-section-label">Conteo</div>
+  <div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span>Productos de la orden</span>
+      <span class="pc-pill pc-pill--signal">
         {% set counted_items = rows | map(attribute="item") | selectattr("status", "equalto", "COUNTED") | list | length %}
         {{ counted_items }} / {{ rows|length }} contados
       </span>
     </div>
-    <div class="card-body p-0">
-      <div class="table-responsive">
-        <table class="table table-hover pc-table mb-0">
-          <thead class="table-light">
-            <tr>
-              <th scope="col">Código</th>
-              <th scope="col">Producto</th>
-              <th scope="col" class="text-end d-none d-md-table-cell">Sistema</th>
-              <th scope="col">Contado</th>
-              <th scope="col" class="text-end d-none d-sm-table-cell">Diferencia</th>
-              <th scope="col">Estado</th>
-              <th scope="col" class="d-none d-lg-table-cell">Otros conteos</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for row in rows %}
-              {% include "product_counter/partials/order_count_row.html" %}
-            {% else %}
-              <tr>
-                <td colspan="7" class="text-center text-body-secondary py-5">
-                  Esta orden no tiene productos.
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+    <ul class="list-group list-group-flush">
+      {% for row in rows %}
+        {% include "product_counter/partials/order_count_item.html" %}
+      {% else %}
+        <li class="list-group-item border-0 text-center py-5" style="color: var(--pc-muted);">
+          Esta orden no tiene productos.
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+
+<div class="modal fade pc-bottom-sheet" id="pc-order-detail-modal" tabindex="-1"
+     aria-labelledby="pc-order-detail-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h2 class="modal-title small fw-semibold text-body-secondary mb-0" id="pc-order-detail-title">Registrar conteo</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body" id="pc-order-detail-body"
+           hx-on::after-swap="bootstrap.Modal.getOrCreateInstance(document.getElementById('pc-order-detail-modal')).show()">
+        <div class="text-center text-body-secondary py-4">Cargando...</div>
       </div>
     </div>
   </div>
 </div>
+
+<script>
+  (() => {
+    const panel = document.getElementById("pc-order-detail-body");
+    const modalElement = document.getElementById("pc-order-detail-modal");
+    if (!panel || !modalElement) return;
+    let multiplier = 1;
+
+    const updateDifference = (input) => {
+      const live = panel.querySelector("#pc-order-live-diff");
+      if (!live) return;
+      const value = input.value.trim();
+      if (!value || !Number.isFinite(Number(value))) {
+        live.textContent = "Pendiente";
+        live.className = "pc-num fw-semibold text-body-secondary";
+        return;
+      }
+      const difference = Math.max(0, Number(value)) - Number(input.dataset.systemQty || 0);
+      const state = document.createElement("span");
+      if (difference > .0001) {
+        state.className = "pc-live-state--ok";
+        state.textContent = `+${difference.toFixed(2)} Sobrante`;
+      } else if (difference < -.0001) {
+        state.className = "pc-live-state--danger";
+        state.textContent = `${difference.toFixed(2)} Faltante`;
+      } else {
+        state.className = "pc-live-state--ok";
+        state.textContent = "Exacto";
+      }
+      live.replaceChildren(state);
+      live.className = "pc-num fw-semibold";
+    };
+
+    panel.addEventListener("input", (event) => {
+      const input = event.target.closest("#pc-order-detail-qty");
+      if (input) updateDifference(input);
+    });
+    panel.addEventListener("click", (event) => {
+      const multButton = event.target.closest("[data-pc-order-mult]");
+      if (multButton) {
+        multiplier = Number(multButton.dataset.pcOrderMult) || 1;
+        panel.querySelectorAll("[data-pc-order-mult]").forEach((button) => {
+          const active = button === multButton;
+          button.classList.toggle("active", active);
+          button.setAttribute("aria-pressed", String(active));
+        });
+        const status = panel.querySelector("#pc-order-mult-status");
+        if (status) status.textContent = `Cada toque de + o − ajusta ${multiplier} ${multiplier === 1 ? "unidad" : "unidades"}.`;
+        return;
+      }
+      const input = panel.querySelector("#pc-order-detail-qty");
+      if (!input) return;
+      const stepButton = event.target.closest("[data-pc-order-step]");
+      if (stepButton) {
+        const next = Math.max(0, (Number(input.value) || 0) + (Number(stepButton.dataset.pcOrderStep) || 0) * multiplier);
+        input.value = Number.isInteger(next) ? String(next) : next.toFixed(2);
+        updateDifference(input);
+        input.focus({ preventScroll: true });
+        return;
+      }
+      if (event.target.closest("[data-pc-order-match]")) {
+        const quantity = Number(input.dataset.systemQty) || 0;
+        input.value = Number.isInteger(quantity) ? String(quantity) : quantity.toFixed(2);
+        updateDifference(input);
+        input.focus({ preventScroll: true });
+      }
+    });
+
+    document.body.addEventListener("htmx:afterSwap", (event) => {
+      if (event.detail.target === panel && panel.querySelector("[data-pc-order-close-after-save]")) {
+        bootstrap.Modal.getOrCreateInstance(modalElement).hide();
+      }
+    });
+  })();
+</script>
 {% endblock %}
 
 {% block page_footer %}

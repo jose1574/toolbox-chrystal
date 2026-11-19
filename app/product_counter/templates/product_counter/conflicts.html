@@ -12,63 +12,44 @@
 {% endblock %}
 
 {% block content %}
-<style>
-  .pc-title { font-size: 1.35rem; }
-  @media (min-width: 768px) { .pc-title { font-size: 1.75rem; } }
-  .pc-count-box {
-    border: 1px solid var(--bs-border-color);
-    border-radius: .5rem;
-    padding: .75rem 1rem;
-    background-color: var(--bs-body-bg);
-  }
-  .pc-count-box .h3 { line-height: 1.1; }
-</style>
-
 <div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
-  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 gap-md-3 mb-3">
-    <div>
-      <h1 class="fw-semibold text-body mb-1 pc-title">Conflictos de conteo</h1>
-      <p class="text-body-secondary mb-0">
-        Cuando dos usuarios cuentan el mismo producto con valores distintos,
-        se requiere un tercer conteo oficial para continuar.
-      </p>
-    </div>
-    <a href="{{ url_for('product_counter.orders') }}" class="btn btn-outline-secondary btn-sm">
-      Volver a órdenes
-    </a>
-  </div>
-
-  {# Resumen #}
-  <div class="row g-2 mb-3">
-    <div class="col-6 col-md-3">
-      <div class="pc-count-box h-100 d-flex justify-content-between align-items-center gap-2">
-        <span class="small text-body-secondary">Abiertos</span>
-        <span class="h3 fw-semibold text-warning mb-0">{{ conflict_counts.get("OPEN", 0) }}</span>
+  {# ===== Cabecera ===== #}
+  <div class="pc-hero">
+    <div class="pc-hero__main">
+      <span class="pc-hero__icon" aria-hidden="true">
+        <svg fill="currentColor" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+      </span>
+      <div class="pc-hero__body">
+        <h1 class="pc-hero__title">Conflictos de conteo</h1>
+        <p class="pc-hero__subtitle">
+          Cuando dos usuarios cuentan el mismo producto con valores distintos,
+          se requiere un tercer conteo oficial para continuar.
+        </p>
       </div>
     </div>
-    <div class="col-6 col-md-3">
-      <div class="pc-count-box h-100 d-flex justify-content-between align-items-center gap-2">
-        <span class="small text-body-secondary">Resueltos</span>
-        <span class="h3 fw-semibold text-success mb-0">{{ conflict_counts.get("RESOLVED", 0) }}</span>
-      </div>
-    </div>
-    <div class="col-12 col-md-6 d-flex align-items-center">
-      <div class="alert alert-info py-2 small mb-0 w-100" role="note">
-        Los conflictos bloquean el envío de la orden: resuélvelos antes de enviar el reporte.
-      </div>
+    <div class="pc-hero__actions">
+      <a href="{{ url_for('product_counter.order_history') }}" class="btn btn-outline-secondary btn-sm">
+        Volver a órdenes
+      </a>
     </div>
   </div>
 
-  {# Filtro de estados #}
+  {# Aviso #}
+  <div class="pc-hint mb-3" role="note">
+    <svg width="16" height="16" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
+    <span><strong>Importante:</strong> los conflictos bloquean el envío de la orden: resuélvelos antes de enviar el reporte.</span>
+  </div>
+
+  {# Filtro de estados (único filtro, con conteos) #}
   <ul class="nav nav-pills flex-wrap gap-1 mb-3">
     <li class="nav-item">
       <a class="nav-link py-1 px-3 {% if not status_filter %}active{% endif %}"
-         href="{{ url_for('product_counter.conflicts') }}">Todos</a>
+         href="{{ url_for('product_counter.conflicts') }}">Todos <span class="fw-normal opacity-75">({{ conflict_counts.values()|sum }})</span></a>
     </li>
     {% for code, label in conflict_statuses.items() %}
       <li class="nav-item">
         <a class="nav-link py-1 px-3 {% if status_filter == code %}active{% endif %}"
-           href="{{ url_for('product_counter.conflicts', status=code) }}">{{ label }}</a>
+           href="{{ url_for('product_counter.conflicts', status=code) }}">{{ label }} <span class="fw-normal opacity-75">({{ conflict_counts.get(code, 0) }})</span></a>
       </li>
     {% endfor %}
   </ul>
@@ -77,53 +58,53 @@
     {% for entry in conflicts_list %}
       {% set c = entry.conflict %}
       <div class="col-12 col-lg-6">
-        <div class="card h-100 shadow-sm {% if c.status == 'OPEN' %}border-warning{% else %}border-secondary-subtle{% endif %} bg-body">
+        <div class="card h-100">
           <div class="card-body">
             <div class="mb-2">
               <div>
                 <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-                  <span class="badge {% if c.status == 'OPEN' %}text-bg-warning text-dark{% else %}text-bg-success{% endif %}">
+                  <span class="pc-pill {% if c.status == 'OPEN' %}pc-pill--warn{% else %}pc-pill--ok{% endif %}">
                     {{ entry.status_label }}
                   </span>
-                  <span class="badge text-bg-dark">{{ entry.order.code }}</span>
-                  <span class="small text-body-secondary text-truncate">{{ entry.order.name }}</span>
+                  <span class="pc-code">{{ entry.order.code }}</span>
+                  <span class="small text-truncate" style="color: var(--pc-muted);">{{ entry.order.name }}</span>
                 </div>
-                <div class="fw-semibold text-truncate">
+                <div class="pc-item-name text-truncate">
                   {% if entry.product %}{{ entry.product.description }}{% else %}{{ c.product_code }}{% endif %}
                 </div>
-                <div class="small text-body-secondary text-truncate">Código {{ c.product_code }} &middot; Creado {{ c.created_at.strftime("%d/%m/%Y %H:%M") }}</div>
+                <div class="small text-truncate" style="color: var(--pc-muted);">Código {{ c.product_code }} &middot; Creado {{ c.created_at.strftime("%d/%m/%Y %H:%M") }}</div>
               </div>
             </div>
 
             <div class="row g-2 mb-2">
               <div class="col-6">
-                <div class="border rounded p-2 h-100 bg-body-tertiary">
-                  <div class="small text-body-secondary">Conteo #1 &middot; {{ entry.first_count.user_code if entry.first_count else "?" }}</div>
-                  <div class="fw-semibold fs-5">{{ "%.2f"|format(entry.first_count.counted_qty) if entry.first_count else "—" }}</div>
-                  <div class="small text-body-secondary">Sistema: {{ "%.2f"|format(entry.first_count.system_qty) if entry.first_count else "—" }}</div>
+                <div class="h-100" style="border: 1px solid var(--pc-line); border-radius: var(--pc-radius-sm); padding: .6rem .75rem; background: var(--pc-surface-2);">
+                  <div class="small" style="color: var(--pc-muted);">Conteo #1 &middot; {{ entry.first_count.user_code if entry.first_count else "?" }}</div>
+                  <div class="fw-semibold fs-5" style="font-variant-numeric: tabular-nums;">{{ "%.2f"|format(entry.first_count.counted_qty) if entry.first_count else "—" }}</div>
+                  <div class="small" style="color: var(--pc-muted);">Sistema: {{ "%.2f"|format(entry.first_count.system_qty) if entry.first_count else "—" }}</div>
                 </div>
               </div>
               <div class="col-6">
-                <div class="border rounded p-2 h-100 bg-body-tertiary">
-                  <div class="small text-body-secondary">Conteo #2 &middot; {{ entry.second_count.user_code if entry.second_count else "?" }}</div>
-                  <div class="fw-semibold fs-5">{{ "%.2f"|format(entry.second_count.counted_qty) if entry.second_count else "—" }}</div>
-                  <div class="small text-body-secondary">Sistema: {{ "%.2f"|format(entry.second_count.system_qty) if entry.second_count else "—" }}</div>
+                <div class="h-100" style="border: 1px solid var(--pc-line); border-radius: var(--pc-radius-sm); padding: .6rem .75rem; background: var(--pc-surface-2);">
+                  <div class="small" style="color: var(--pc-muted);">Conteo #2 &middot; {{ entry.second_count.user_code if entry.second_count else "?" }}</div>
+                  <div class="fw-semibold fs-5" style="font-variant-numeric: tabular-nums;">{{ "%.2f"|format(entry.second_count.counted_qty) if entry.second_count else "—" }}</div>
+                  <div class="small" style="color: var(--pc-muted);">Sistema: {{ "%.2f"|format(entry.second_count.system_qty) if entry.second_count else "—" }}</div>
                 </div>
               </div>
             </div>
 
             {% if c.status == "OPEN" %}
-              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 border-top border-secondary-subtle pt-2">
-                <span class="small text-body-secondary">Se requiere un tercer conteo oficial.</span>
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 border-top pt-2" style="border-color: var(--pc-line) !important;">
+                <span class="small" style="color: var(--pc-muted);">Se requiere un tercer conteo oficial.</span>
                 <a href="{{ url_for('product_counter.conflict_recount', conflict_id=c.id) }}" class="btn btn-primary btn-sm">Recontar</a>
               </div>
             {% else %}
-              <div class="d-flex justify-content-between align-items-center border-top border-secondary-subtle pt-2 small flex-wrap gap-2">
-                <span class="text-body-secondary">
+              <div class="d-flex justify-content-between align-items-center border-top pt-2 small flex-wrap gap-2" style="border-color: var(--pc-line) !important;">
+                <span style="color: var(--pc-muted);">
                   Resuelto por <strong>{{ c.resolved_by }}</strong>
                   {% if c.resolved_at %}el {{ c.resolved_at.strftime("%d/%m/%Y %H:%M") }}{% endif %}
                 </span>
-                <span class="fw-semibold text-success">Oficial: {{ "%.2f"|format(c.resolved_qty) }}</span>
+                <span class="fw-semibold" style="color: var(--pc-ok);">Oficial: {{ "%.2f"|format(c.resolved_qty) }}</span>
               </div>
             {% endif %}
           </div>
@@ -131,11 +112,11 @@
       </div>
     {% else %}
       <div class="col-12">
-        <div class="card border border-secondary-subtle bg-body shadow-sm">
+        <div class="card">
           <div class="card-body text-center py-5">
-            <svg width="40" height="40" class="text-success mb-2" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
-            <h5 class="fw-semibold text-body">Sin conflictos</h5>
-            <p class="text-body-secondary mb-0">No hay conflictos que coincidan con el filtro.</p>
+            <svg width="40" height="40" class="mb-2" style="color: var(--pc-ok);" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+            <h5 class="fw-semibold">Sin conflictos</h5>
+            <p class="mb-0" style="color: var(--pc-muted);">No hay conflictos que coincidan con el filtro.</p>
           </div>
         </div>
       </div>

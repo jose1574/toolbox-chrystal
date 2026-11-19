@@ -67,6 +67,28 @@ Estados de una orden:
 El supervisor puede agregar productos y colaboradores mientras la orden no se
 haya enviado.
 
+Las órdenes se editan desde su detalle:
+
+- El supervisor puede agregar códigos de productos o quitar productos que aún
+  no tengan conteos.
+- Un producto con conteos no se elimina para conservar quién lo contó y qué
+  cantidad registró.
+- Un contador solo ve las órdenes asignadas a su usuario o aquellas donde el
+  supervisor lo agregó como colaborador. Las órdenes no se ofrecen a otros
+  usuarios para unirse por cuenta propia.
+- Los colaboradores pueden registrar conteos; el envío al supervisor queda a
+  cargo del contador asignado o de un supervisor.
+- Crear órdenes y consultar el **Historial de órdenes** son pantallas distintas.
+  El historial permite revisar todos los períodos y filtrar por período, estado
+  o nombre/código.
+- Desde el detalle se puede imprimir una hoja de trabajo con los productos,
+  depósito, asignatario, cantidad física registrada, observaciones y las firmas
+  del supervisor y del contador.
+- Al guardar un conteo de orden, el contador puede registrar una observación
+  opcional; esta se incluye en la impresión.
+- La búsqueda de productos al crear una orden es instantánea; presionar Enter
+  dentro de ese buscador no crea la orden.
+
 ## Conflictos
 
 Si dos conteos del mismo producto dentro de una orden tienen cantidades
@@ -122,6 +144,23 @@ Cada producto puede aparecer como:
 - **Vencido**
 - **Por vencer**
 - **Al día**
+
+El botón **Contar ya** abre directamente el conteo de ese producto. Si todavía
+no se eligió depósito, primero lo solicita y luego abre el producto.
+
+Al guardar un conteo, el panel se cierra para dejar la lista disponible y
+continuar con el siguiente producto.
+
+Los listados del módulo aplican la búsqueda mientras se escribe y los filtros
+por lista se aplican al seleccionarlos; no requieren botones adicionales de
+buscar o filtrar.
+
+## PDFs de reportes
+
+El PDF de un reporte incluye todos los productos del conteo, incluso cuando una
+descripción o el nombre del contador requiere varias líneas. Para reportes
+largos, continúa el detalle en páginas adicionales y conserva los datos de
+operaciones, participantes y aprobación.
 
 Frecuencias disponibles:
 

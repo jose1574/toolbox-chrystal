@@ -13,31 +13,30 @@
 {% endblock %}
 
 {% block content %}
-<style>
-  .pc-title { font-size: 1.35rem; }
-  .pc-table thead th { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
-  .pc-table tbody td { vertical-align: middle; }
-  @media (min-width: 768px) { .pc-title { font-size: 1.75rem; } }
-</style>
 <div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
-  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
-    <div>
-      <div class="d-flex gap-2 flex-wrap mb-1">
-        <span class="badge text-bg-dark">{{ report.code }}</span>
-        <span class="badge {% if report.status == 'PENDING_REVIEW' %}text-bg-warning text-dark{% elif report.status == 'APPROVED' %}text-bg-success{% elif report.status == 'RETURNED' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ status_label }}</span>
-        <span class="badge text-bg-light border">{{ "Orden" if report.kind == "ORDER" else "Inventario libre" }}</span>
+  {# ===== Cabecera ===== #}
+  <div class="pc-hero">
+    <div class="pc-hero__main">
+      <span class="pc-hero__icon" aria-hidden="true">
+        <svg fill="currentColor" viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2zm0 15l-5-2.18L7 18V5h10v13z"/></svg>
+      </span>
+      <div class="pc-hero__body">
+        <div class="d-flex gap-2 flex-wrap mb-1">
+          <span class="pc-code">{{ report.code }}</span>
+          <span class="pc-pill {% if report.status == 'PENDING_REVIEW' %}pc-pill--warn{% elif report.status == 'APPROVED' %}pc-pill--ok{% elif report.status == 'RETURNED' %}pc-pill--danger{% else %}pc-pill--steel{% endif %}">{{ status_label }}</span>
+          <span class="pc-pill pc-pill--steel">{{ "Orden" if report.kind == "ORDER" else "Inventario libre" }}</span>
+        </div>
+        <h1 class="pc-hero__title">Detalle del reporte</h1>
+        <p class="pc-hero__subtitle small">
+          {{ creator.description if creator else report.created_by }} ({{ report.created_by }}) &middot;
+          Depósito {{ store.description if store else report.store_code }} &middot;
+          Enviado {{ report.submitted_at.strftime("%d/%m/%Y %H:%M") if report.submitted_at else "—" }}
+          {% if order %}&middot; {{ order.code }} — {{ order.name }}{% endif %}
+        </p>
       </div>
-      <h1 class="fw-semibold text-body mb-1 pc-title">Detalle del reporte</h1>
-      <p class="text-body-secondary mb-0 small">
-        {{ creator.description if creator else report.created_by }} ({{ report.created_by }}) &middot;
-        Depósito {{ store.description if store else report.store_code }} &middot;
-        Enviado {{ report.submitted_at.strftime("%d/%m/%Y %H:%M") if report.submitted_at else "—" }}
-        {% if order %}&middot; {{ order.code }} — {{ order.name }}{% endif %}
-      </p>
     </div>
-    <div class="d-flex gap-2 flex-wrap">
+    <div class="pc-hero__actions">
       <a href="{{ url_for('product_counter.report_pdf', report_id=report.id) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">Abrir PDF</a>
-      <a href="{{ url_for('product_counter.reports') }}" class="btn btn-outline-secondary btn-sm">Volver</a>
     </div>
   </div>
 
@@ -67,62 +66,118 @@
     </div>
   {% endif %}
 
-  <div class="row g-3 mb-3">
-    <div class="col-6 col-md-3"><div class="card h-100 border-secondary-subtle bg-body shadow-sm"><div class="card-body py-3"><div class="small text-body-secondary">Productos</div><div class="h4 mb-0">{{ counts|length }}</div></div></div></div>
-    <div class="col-6 col-md-3"><div class="card h-100 border-success-subtle bg-success-subtle"><div class="card-body py-3"><div class="small text-success-emphasis">Sobrantes / carga</div><div class="h4 mb-0 text-success-emphasis">{{ summary.positives|length }} <span class="fs-6">(+{{ "%.2f"|format(summary.total_positive) }})</span></div></div></div></div>
-    <div class="col-6 col-md-3"><div class="card h-100 border-danger-subtle bg-danger-subtle"><div class="card-body py-3"><div class="small text-danger-emphasis">Faltantes / descarga</div><div class="h4 mb-0 text-danger-emphasis">{{ summary.negatives|length }} <span class="fs-6">({{ "%.2f"|format(summary.total_negative) }})</span></div></div></div></div>
-    <div class="col-6 col-md-3"><div class="card h-100 border-secondary-subtle bg-body-tertiary"><div class="card-body py-3"><div class="small text-body-secondary">Sin diferencia</div><div class="h4 mb-0">{{ summary.zeros|length }}</div></div></div></div>
+  <div class="pc-section-label">Resumen del reporte</div>
+  <div class="row g-2 mb-3 pc-report-summary">
+    <div class="col-6 col-md-3">
+      <div class="pc-stat pc-stat--steel">
+        <span class="pc-stat__body">
+          <strong class="pc-stat__num">{{ counts|length }}</strong>
+          <span class="pc-stat__label">Productos</span>
+        </span>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="pc-stat pc-stat--ok">
+        <span class="pc-stat__body">
+          <strong class="pc-stat__num">{{ summary.positives|length }} <span style="font-size:.9rem;">(+{{ "%.2f"|format(summary.total_positive) }})</span></strong>
+          <span class="pc-stat__label">Sobrantes / carga</span>
+        </span>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="pc-stat pc-stat--danger">
+        <span class="pc-stat__body">
+          <strong class="pc-stat__num">{{ summary.negatives|length }} <span style="font-size:.9rem;">({{ "%.2f"|format(summary.total_negative) }})</span></strong>
+          <span class="pc-stat__label">Faltantes / descarga</span>
+        </span>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="pc-stat pc-stat--info">
+        <span class="pc-stat__body">
+          <strong class="pc-stat__num">{{ summary.zeros|length }}</strong>
+          <span class="pc-stat__label">Sin diferencia</span>
+        </span>
+      </div>
+    </div>
   </div>
 
-  <div class="card border-secondary-subtle bg-body shadow-sm">
-    <div class="card-header bg-body fw-semibold">Productos contados</div>
-    <div class="table-responsive">
-      <table class="table table-hover pc-table mb-0">
-        <thead class="table-light"><tr><th>Código</th><th>Producto</th><th>Unidad</th><th>Contó</th><th class="text-end">Sistema</th><th class="text-end">Contado</th><th class="text-end">Diferencia</th><th>Operación</th></tr></thead>
-        <tbody>
-          {% for count in counts %}
-            {% set p = products.get(count.product_code) %}
-            <tr>
-              <td class="font-monospace text-nowrap">{{ count.product_code }}</td>
-              <td>{{ p.description if p else "Producto no disponible" }}</td>
-              <td class="text-nowrap">{{ units.get(count.product_code, "—") }}</td>
-              <td class="text-nowrap">{{ count_users.get(count.user_code).description if count_users.get(count.user_code) else count.user_code }}</td>
-              <td class="text-end text-nowrap">{{ "%.2f"|format(count.system_qty) }}</td>
-              <td class="text-end text-nowrap">{{ "%.2f"|format(count.counted_qty) }}</td>
-              <td class="text-end text-nowrap {% if count.difference > 0 %}text-success{% elif count.difference < 0 %}text-danger{% endif %}">{{ "%+.2f"|format(count.difference) }}</td>
-              <td>{% if count.operation_type == "LOAD" %}<span class="badge text-bg-success">Carga</span>{% elif count.operation_type == "DOWNLOAD" %}<span class="badge text-bg-danger">Descarga</span>{% else %}<span class="badge text-bg-secondary">Sin diferencia</span>{% endif %}</td>
-            </tr>
-          {% else %}
-            <tr><td colspan="8" class="text-center text-body-secondary py-4">Este reporte no tiene productos.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+  <div class="card">
+    <div class="card-header">Productos contados</div>
+    <div class="pc-report-count-list">
+      {% for count in counts %}
+        {% set p = products.get(count.product_code) %}
+        <article class="pc-report-count-row">
+          <div class="pc-report-count-product">
+            <span class="pc-item-name">{{ p.description if p else "Producto no disponible" }}</span>
+            <span class="pc-code">{{ count.product_code }}</span>
+          </div>
+
+          <div class="pc-report-count-metrics" aria-label="Cantidades del conteo">
+            <div class="pc-report-count-metric">
+              <span>Sistema</span>
+              <strong>{{ "%.2f"|format(count.system_qty) }}</strong>
+            </div>
+            <div class="pc-report-count-metric">
+              <span>Contado</span>
+              <strong>{{ "%.2f"|format(count.counted_qty) }}</strong>
+            </div>
+            <div class="pc-report-count-metric">
+              <span>Diferencia</span>
+              <strong class="{% if count.difference > 0 %}pc-report-count-positive{% elif count.difference < 0 %}pc-report-count-negative{% endif %}">
+                {{ "%+.2f"|format(count.difference) }}
+              </strong>
+            </div>
+          </div>
+
+          <div class="pc-report-count-operation">
+            {% if count.operation_type == "LOAD" %}
+              <span class="pc-pill pc-pill--ok">Carga</span>
+            {% elif count.operation_type == "DOWNLOAD" %}
+              <span class="pc-pill pc-pill--danger">Descarga</span>
+            {% else %}
+              <span class="pc-pill pc-pill--steel">Sin diferencia</span>
+            {% endif %}
+          </div>
+
+          <details class="pc-report-count-meta">
+            <summary>Más información</summary>
+            <div>
+              Unidad: {{ units.get(count.product_code, "—") }}
+              <span aria-hidden="true">·</span>
+              Contó: {{ count_users.get(count.user_code).description if count_users.get(count.user_code) else count.user_code }}
+            </div>
+          </details>
+        </article>
+      {% else %}
+        <div class="text-center py-4" style="color: var(--pc-muted);">Este reporte no tiene productos.</div>
+      {% endfor %}
     </div>
   </div>
 
   {% if participants %}
-    <div class="card border-secondary-subtle bg-body shadow-sm mt-3">
+    <div class="card mt-3">
       <div class="card-body">
-        <h2 class="h6 fw-semibold">Usuarios participantes</h2>
+        <h2 class="pc-section-label mb-2">Usuarios participantes</h2>
         <div class="d-flex flex-wrap gap-2">
-          {% for participant in participants %}<span class="badge text-bg-light border">{{ participant.description }} · {{ participant.code }}</span>{% endfor %}
+          {% for participant in participants %}<span class="pc-pill pc-pill--steel">{{ participant.description }} · {{ participant.code }}</span>{% endfor %}
         </div>
       </div>
     </div>
   {% endif %}
 
   {% if can_review and report.status == "PENDING_REVIEW" %}
-    <div class="card border-secondary-subtle bg-body shadow-sm mt-3">
+    <div class="card mt-3">
+      <div class="card-header">Decisión del supervisor</div>
       <div class="card-body">
-        <div class="fw-semibold mb-1">Decisión del supervisor</div>
-        <div class="small text-body-secondary mb-3">La aprobación aplica las operaciones. La devolución no las procesa y requiere observación.</div>
-        <label class="form-label small fw-semibold" for="return-reason">Motivo de devolución</label>
+        <div class="small mb-3" style="color: var(--pc-muted);">La aprobación aplica las operaciones. La devolución no las procesa y requiere observación.</div>
+        <label class="form-label small" for="return-reason">Motivo de devolución</label>
         <form method="post" action="{{ url_for('product_counter.report_return', report_id=report.id) }}" class="mb-3">
           <textarea class="form-control form-control-sm" id="return-reason" name="return_reason" rows="2" required maxlength="2000" placeholder="Indica qué debe revisarse o recontarse"></textarea>
           <button type="submit" class="btn btn-outline-danger btn-sm mt-2" onclick="return confirm('¿Devolver este reporte? Las operaciones no se procesarán.');">Devolver reporte</button>
         </form>
         <form method="post" action="{{ url_for('product_counter.report_approve', report_id=report.id) }}" onsubmit="return confirm('Se aplicarán en Chyrstal las operaciones pendientes asociadas al reporte. ¿Deseas aprobarlo?');">
-          <button type="submit" class="btn btn-success">Aprobar y aplicar</button>
+          <button type="submit" class="btn btn-primary">Aprobar y aplicar</button>
         </form>
       </div>
     </div>

@@ -1,17 +1,17 @@
 {# Fila de producto para la tabla de conteo (también se re-renderiza vía HTMX).
    Requiere: row (dict del servicio build_row) #}
 <tr id="{{ row.row_id }}">
-  <td class="text-nowrap">
+  <td class="text-nowrap" data-label="Código">
     <span class="fw-semibold">{{ row.product.code }}</span>
   </td>
-  <td>
+  <td data-label="Producto">
     {{ row.product.description }}
     {% if row.department_label %}
       <div class="small text-body-secondary">{{ row.department_label }}</div>
     {% endif %}
   </td>
-  <td class="text-end text-nowrap d-none d-md-table-cell">{{ "%.2f"|format(row.system_qty) }}</td>
-  <td class="text-nowrap" style="min-width: 190px;">
+  <td class="text-end text-nowrap" data-label="Sistema">{{ "%.2f"|format(row.system_qty) }}</td>
+  <td class="text-nowrap" data-label="Contado">
     {% if row.editable %}
       <form class="d-flex align-items-center gap-1 m-0"
             hx-post="{{ url_for('product_counter.free_inventory_count') }}"
@@ -36,7 +36,7 @@
       <span class="badge text-bg-secondary ms-1">Solo lectura</span>
     {% endif %}
   </td>
-  <td class="text-end text-nowrap d-none d-sm-table-cell">
+  <td class="text-end text-nowrap" data-label="Diferencia">
     {% if row.difference is not none %}
       {% if row.difference > 0 %}
         <span class="badge text-bg-success">+{{ "%.2f"|format(row.difference) }}</span>
@@ -49,7 +49,7 @@
       <span class="text-body-secondary">—</span>
     {% endif %}
   </td>
-  <td class="text-nowrap d-none d-lg-table-cell">
+  <td class="text-nowrap" data-label="Operación">
     {% if row.operation_type == "LOAD" %}
       <span class="badge text-bg-success">Carga (+)</span>
     {% elif row.operation_type == "DOWNLOAD" %}
@@ -60,7 +60,7 @@
       <span class="text-body-secondary small">Pendiente</span>
     {% endif %}
   </td>
-  <td class="text-end text-nowrap">
+  <td class="text-end text-nowrap" data-label="Acciones">
     {% if row.editable and row.count and row.count_deletable %}
       <form class="d-inline m-0"
             hx-post="{{ url_for('product_counter.free_inventory_count_delete') }}"

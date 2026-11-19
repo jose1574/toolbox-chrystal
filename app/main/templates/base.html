@@ -6,6 +6,9 @@
     <title>{% block title %}Toolbox{% endblock %}</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+{% if request.blueprint == 'product_counter' %}
+<link href="{{ url_for('product_counter.static', filename='css/counter.css') }}" rel="stylesheet">
+{% endif %}
     <script>
         (function () {
             const savedTheme = localStorage.getItem('theme');
@@ -117,7 +120,7 @@
         }
 
         #sidebar-open {
-            display: none;
+            display: none !important;
             position: fixed;
             top: 0.65rem;
             left: 0.65rem;
@@ -133,6 +136,10 @@
             width: 100%;
             min-width: 0;
             transition: margin-left .25s ease, width .25s ease, padding-top .25s ease;
+        }
+
+        #mobile-menu-toggle {
+            display: none;
         }
 
         :root {
@@ -207,13 +214,149 @@
                 width: calc(100% - 13rem);
             }
         }
+
+        @media (max-width: 1023.98px) {
+            html,
+            body {
+                overflow-x: hidden;
+            }
+
+            #mobile-menu-toggle {
+                display: inline-flex;
+                position: fixed;
+                z-index: 1045;
+                top: .65rem;
+                left: .65rem;
+                width: 2.75rem;
+                height: 2.75rem;
+                align-items: center;
+                justify-content: center;
+                border: 1px solid var(--bs-border-color);
+                border-radius: .75rem;
+                background: var(--bs-body-bg);
+                color: var(--bs-body-color);
+                box-shadow: 0 .2rem .75rem rgba(0, 0, 0, .18);
+            }
+
+            #default-sidebar {
+                width: min(18rem, 86vw) !important;
+                transform: translateX(calc(-100% - .5rem));
+                transition: transform .25s ease, box-shadow .22s ease;
+                z-index: 1040 !important;
+                visibility: hidden;
+            }
+
+            #default-sidebar.mobile-open {
+                transform: translateX(0);
+                visibility: visible;
+                pointer-events: auto;
+            }
+
+            #default-sidebar .sidebar-desktop-toggle {
+                display: none !important;
+            }
+
+            #app-content,
+            #app-content.sidebar-expanded {
+                width: 100%;
+                margin-left: 0;
+            }
+
+            #app-content {
+                padding-top: 3.25rem;
+            }
+
+            .pc-responsive-table thead {
+                display: none;
+            }
+
+            .pc-responsive-table,
+            .pc-responsive-table tbody,
+            .pc-responsive-table tr,
+            .pc-responsive-table td {
+                display: block;
+                width: 100%;
+            }
+
+            .pc-responsive-table tr:not(:has(> td[colspan])) {
+                margin: .65rem;
+                width: calc(100% - 1.3rem);
+                border: 1px solid var(--bs-border-color);
+                border-radius: .75rem;
+                overflow: hidden;
+                background: var(--bs-body-bg);
+            }
+
+            .pc-responsive-table td:not([colspan]) {
+                display: flex;
+                align-items: flex-start;
+                justify-content: space-between;
+                gap: .75rem;
+                padding: .55rem .7rem;
+                border-bottom: 1px solid var(--bs-border-color-translucent);
+                text-align: right !important;
+                white-space: normal !important;
+                overflow-wrap: anywhere;
+            }
+
+            .pc-responsive-table td:not([colspan]):last-child {
+                border-bottom: 0;
+            }
+
+            .pc-responsive-table td:not([colspan])::before {
+                content: attr(data-label);
+                flex: 0 0 37%;
+                text-align: left;
+                color: var(--bs-secondary-color);
+                font-size: .72rem;
+                font-weight: 700;
+                letter-spacing: .025em;
+                text-transform: uppercase;
+            }
+
+            .pc-responsive-table td[colspan] {
+                text-align: center !important;
+            }
+
+            .pc-responsive-table td form {
+                flex: 1 1 58%;
+                min-width: 0;
+            }
+
+            .pc-responsive-table td form input[type="number"] {
+                min-width: 0;
+            }
+
+            .pc-module-page .text-truncate {
+                overflow: visible !important;
+                text-overflow: clip !important;
+                white-space: normal !important;
+            }
+
+            .pc-module-page .pc-history-meta {
+                overflow: visible;
+                text-overflow: clip;
+                white-space: normal;
+            }
+
+            .pc-module-page .pc-order-side,
+            .pc-module-page .pc-due-side,
+            .pc-module-page .text-nowrap {
+                white-space: normal !important;
+            }
+        }
     </style>
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
 </head>
 
-<body class="{% block body_class %}bg-body-tertiary{% endblock %}" id="main-content">
+<body class="{% block body_class %}bg-body-tertiary{% endblock %}{% if request.blueprint == 'product_counter' %} pc-module-page{% endif %}" id="main-content">
     <div id="app-shell">
     <nav>
+        <button id="mobile-menu-toggle" type="button" aria-label="Abrir menú" aria-controls="default-sidebar" aria-expanded="false">
+            <svg width="22" height="22" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20">
+                <path d="M3 5.5A.75.75 0 013.75 4.75h12.5a.75.75 0 010 1.5H3.75A.75.75 0 013 5.5zm0 4.5a.75.75 0 01.75-.75h12.5a.75.75 0 010 1.5H3.75A.75.75 0 013 10zm0 4.5a.75.75 0 01.75-.75h12.5a.75.75 0 010 1.5H3.75A.75.75 0 013 14.5z"></path>
+            </svg>
+        </button>
         <aside id="default-sidebar"
             class="position-fixed top-0 start-0 vh-100 shadow-sm"
             style="z-index: 1030;"
@@ -221,7 +364,7 @@
             <div class="h-100 overflow-auto py-4 px-3 bg-body border-end">
                 <ul class="list-unstyled d-grid gap-2 mb-0">
                     <li>
-                        <button id="sidebar-toggle" type="button" class="sidebar-item" aria-label="Alternar menú">
+                        <button id="sidebar-toggle" type="button" class="sidebar-item sidebar-desktop-toggle" aria-label="Alternar menú">
                             <svg class="sidebar-icon" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
                                 <path clip-rule="evenodd" fill-rule="evenodd" d="M2 4.75A.75.75 0 012.75 4h14.5a.75.75 0 010 1.5H2.75A.75.75 0 012 4.75zm0 10.5a.75.75 0 01.75-.75h14.5a.75.75 0 010 1.5H2.75a.75.75 0 01-.75-.75zM2 10a.75.75 0 01.75-.75h14.5a.75.75 0 010 1.5H2.75A.75.75 0 012 10z"></path>
                             </svg>
@@ -344,6 +487,14 @@
                                     <path d="M4 6a2 2 0 012-2h8a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm4 2h4v2H8V8zm0 3h4v2H8v-2z"></path>
                                 </svg>
                                 <span>Actualización de precios</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ url_for('product_counter.order_history') }}" class="sidebar-subitem d-flex align-items-center gap-2" role="menuitem">
+                                <svg class="sidebar-mini-icon flex-shrink-0 text-info" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M3 3.75A.75.75 0 013.75 3h12.5a.75.75 0 010 1.5H3.75A.75.75 0 013 3.75zM3 8a.75.75 0 01.75-.75h12.5a.75.75 0 010 1.5H3.75A.75.75 0 013 8zm0 4.25a.75.75 0 01.75-.75h8.5a.75.75 0 010 1.5h-8.5a.75.75 0 01-.75-.75zm0 4a.75.75 0 01.75-.75h8.5a.75.75 0 010 1.5h-8.5a.75.75 0 01-.75-.75z"></path>
+                                </svg>
+                                <span>Historial de órdenes</span>
                             </a>
                         </li>
                         <li>
@@ -633,6 +784,7 @@
             const sidebar = document.getElementById('default-sidebar');
             const toggle = document.getElementById('sidebar-toggle');
             const openBtn = document.getElementById('sidebar-open');
+            const mobileToggle = document.getElementById('mobile-menu-toggle');
             const backdrop = document.getElementById('sidebar-backdrop');
             const appContent = document.getElementById('app-content');
             if (!sidebar || !toggle || !openBtn || !backdrop || !appContent) return;
@@ -645,10 +797,9 @@
             const allSidebarIcons = document.querySelectorAll('#default-sidebar svg');
             const collapsedWidth = '4rem';
             const expandedWidth = '13rem';
-            const mobileNavMax = 767;
-            const isMobileNav = () => window.innerWidth <= mobileNavMax;
+            const isMobile = () => window.matchMedia('(max-width: 1023.98px)').matches;
             let pinnedExpanded = localStorage.getItem('sidebarExpanded') === 'true';
-            let expanded = isMobileNav() ? false : pinnedExpanded;
+            let expanded = isMobile() ? false : pinnedExpanded;
             let hoverExpanded = false;
 
             sidebar.style.transition = 'width .28s cubic-bezier(.2, 0, .2, 1), transform .28s cubic-bezier(.2, 0, .2, 1), box-shadow .22s ease';
@@ -707,14 +858,17 @@
             }
 
             function setExpandedState(value, persist = true) {
-                const mobile = isMobileNav();
-                expanded = mobile ? !!value : value;
-                sidebar.classList.toggle('sidebar-open', mobile && expanded);
-                document.body.classList.toggle('mobile-nav-open', mobile && expanded);
-                sidebar.style.width = mobile ? expandedWidth : (expanded ? expandedWidth : collapsedWidth);
+                expanded = value;
+                if (!isMobile()) sidebar.style.width = expanded ? expandedWidth : collapsedWidth;
+                sidebar.classList.toggle('mobile-open', isMobile() && expanded);
                 sidebar.classList.toggle('shadow-lg', expanded);
                 backdrop.classList.toggle('d-none', !expanded);
-                if (persist && !mobile) {
+                if (mobileToggle) {
+                    mobileToggle.setAttribute('aria-expanded', expanded && isMobile() ? 'true' : 'false');
+                    mobileToggle.setAttribute('aria-label', expanded && isMobile() ? 'Cerrar menú' : 'Abrir menú');
+                }
+                document.body.classList.toggle('overflow-hidden', expanded && isMobile());
+                if (persist) {
                     pinnedExpanded = expanded;
                     localStorage.setItem('sidebarExpanded', expanded ? 'true' : 'false');
                 }
@@ -731,12 +885,17 @@
 
             toggle.addEventListener('click', () => {
                 hoverExpanded = false;
-                setExpandedState(!expanded, !isMobileNav());
+                setExpandedState(!expanded, !isMobile());
             });
 
             openBtn.addEventListener('click', () => {
                 hoverExpanded = false;
                 setExpandedState(true, false);
+            });
+
+            mobileToggle?.addEventListener('click', () => {
+                hoverExpanded = false;
+                setExpandedState(!expanded);
             });
 
             sidebar.addEventListener('mouseenter', () => {
@@ -788,16 +947,14 @@
 
             window.addEventListener('resize', () => {
                 hoverExpanded = false;
-                if (isMobileNav()) {
-                    setExpandedState(false, false);
-                } else if (window.innerWidth < 1024 && expanded) {
+                if (isMobile() && expanded) {
                     setExpandedState(false);
-                } else {
+                } else if (!isMobile()) {
                     setExpandedState(pinnedExpanded, false);
                 }
             });
 
-            setExpandedState(expanded);
+            setExpandedState(isMobile() ? false : expanded, !isMobile());
         })();
     </script>
     <script>

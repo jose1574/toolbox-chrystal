@@ -13,16 +13,8 @@
 
 {% block content %}
 <style>
-  .pc-title { font-size: 1.35rem; }
-  @media (min-width: 768px) { .pc-title { font-size: 1.75rem; } }
-  .pc-item {
-    font-size: .85rem;
-    line-height: 1.25;
-    min-height: 44px;
-    transition: background-color .12s ease;
-  }
-  .pc-item:hover, .pc-item:focus-visible { background-color: var(--bs-tertiary-bg); }
-  @media (min-width: 768px) { .pc-item { font-size: .9rem; min-height: 50px; } }
+  .pc-item { min-height: 44px; }
+  @media (min-width: 768px) { .pc-item { min-height: 50px; } }
   .pc-report-main { min-width: 0; width: 100%; }
   .pc-report-side { width: 100%; }
   @media (min-width: 768px) {
@@ -31,76 +23,67 @@
   }
 </style>
 <div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
-  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 gap-md-3 mb-3">
-    <div>
-      <h1 class="fw-semibold text-body mb-1 pc-title">Reportes de inventario</h1>
-      <p class="text-body-secondary mb-0">
-        {% if is_supervisor_page %}
-          Revisa los conteos enviados y aprueba las operaciones pendientes de Chyrstal.
-        {% else %}
-          Consulta el estado y descarga el PDF de tus reportes.
-        {% endif %}
-      </p>
-    </div>
-    <a href="{{ url_for('product_counter.panel') }}" class="btn btn-outline-secondary btn-sm">Volver al panel</a>
-  </div>
-
-  {# Resumen por estado #}
-  <div class="row g-2 mb-3">
-    {% for code, label in report_statuses.items() %}
-      {% set n = status_counts.get(code, 0) %}
-      <div class="col-6 col-md-3 col-xl-2">
-        <a href="{{ url_for('product_counter.reports', status=code) }}" class="text-decoration-none">
-          <div class="card h-100 border-secondary-subtle bg-body shadow-sm pc-item">
-            <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center gap-2">
-              <span class="small text-body-secondary text-truncate">{{ label }}</span>
-              <span class="badge {% if code == 'PENDING_REVIEW' and n %}text-bg-warning text-dark{% elif code == 'APPROVED' %}text-bg-success{% elif code == 'RETURNED' and n %}text-bg-danger{% else %}text-bg-light border{% endif %}">{{ n }}</span>
-            </div>
-          </div>
-        </a>
+  {# ===== Cabecera ===== #}
+  <div class="pc-hero">
+    <div class="pc-hero__main">
+      <span class="pc-hero__icon" aria-hidden="true">
+        <svg fill="currentColor" viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2zm0 15l-5-2.18L7 18V5h10v13z"/></svg>
+      </span>
+      <div class="pc-hero__body">
+        <h1 class="pc-hero__title">Reportes de inventario</h1>
+        <p class="pc-hero__subtitle">
+          {% if is_supervisor_page %}
+            Revisa los conteos enviados y aprueba las operaciones pendientes de Chyrstal.
+          {% else %}
+            Consulta el estado y descarga el PDF de tus reportes.
+          {% endif %}
+        </p>
       </div>
-    {% endfor %}
+    </div>
+    <div class="pc-hero__actions">
+      <a href="{{ url_for('product_counter.history') }}" class="btn btn-outline-secondary btn-sm">Historial de conteos</a>
+    </div>
   </div>
 
+  {# Filtro de estados (único filtro de la pantalla, con conteos) #}
   <ul class="nav nav-pills flex-wrap gap-1 mb-3">
-    <li class="nav-item"><a class="nav-link py-1 px-3 {% if not status_filter %}active{% endif %}" href="{{ url_for('product_counter.reports') }}">Todos</a></li>
+    <li class="nav-item"><a class="nav-link py-1 px-3 {% if not status_filter %}active{% endif %}" href="{{ url_for('product_counter.reports') }}">Todos <span class="fw-normal opacity-75">({{ status_counts.values()|sum }})</span></a></li>
     {% for code, label in report_statuses.items() %}
-      <li class="nav-item"><a class="nav-link py-1 px-3 {% if status_filter == code %}active{% endif %}" href="{{ url_for('product_counter.reports', status=code) }}">{{ label }}</a></li>
+      <li class="nav-item"><a class="nav-link py-1 px-3 {% if status_filter == code %}active{% endif %}" href="{{ url_for('product_counter.reports', status=code) }}">{{ label }} <span class="fw-normal opacity-75">({{ status_counts.get(code, 0) }})</span></a></li>
     {% endfor %}
   </ul>
 
   {# Lista compacta #}
-  <div class="card border border-secondary-subtle bg-body shadow-sm">
-    <div class="card-header bg-body d-flex justify-content-between align-items-center small">
-      <span class="text-body-secondary">{{ reports_list|length }} reporte(s)</span>
-      <span class="text-body-secondary">Período {{ period.name }}</span>
+  <div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center small flex-wrap gap-2">
+      <span>{{ reports_list|length }} reporte(s)</span>
+      <span>Período {{ period.name }}</span>
     </div>
     <ul class="list-group list-group-flush">
       {% for entry in reports_list %}
         {% set r = entry.report %}
-        <li class="list-group-item border-0 border-bottom bg-body px-0 py-0">
+        <li class="list-group-item border-0 border-bottom px-0 py-0">
           <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center gap-2 px-3 py-2 pc-item">
             <a class="pc-report-main text-decoration-none text-body d-flex flex-column"
                href="{{ url_for('product_counter.report_detail', report_id=r.id) }}">
               <span class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="fw-semibold text-truncate">
+                <span class="pc-item-name text-truncate">
                   {% if r.kind == "ORDER" and entry.order %}{{ entry.order.name }}{% else %}Inventario libre{% endif %}
                 </span>
-                <span class="badge text-bg-dark text-nowrap">{{ r.code }}</span>
+                <span class="pc-code">{{ r.code }}</span>
                 {% if r.status == "PENDING_REVIEW" %}
-                  <span class="badge text-bg-warning text-dark">Por revisar</span>
+                  <span class="pc-pill pc-pill--warn">Por revisar</span>
                 {% elif r.status == "APPROVED" %}
-                  <span class="badge text-bg-success">Aprobado</span>
+                  <span class="pc-pill pc-pill--ok">Aprobado</span>
                 {% elif r.status == "RETURNED" %}
-                  <span class="badge text-bg-danger">Devuelto</span>
+                  <span class="pc-pill pc-pill--danger">Devuelto</span>
                 {% elif r.status == "DRAFT" %}
-                  <span class="badge text-bg-secondary">Borrador</span>
+                  <span class="pc-pill pc-pill--steel">Borrador</span>
                 {% else %}
-                  <span class="badge text-bg-info">{{ report_statuses.get(r.status, r.status) }}</span>
+                  <span class="pc-pill pc-pill--info">{{ report_statuses.get(r.status, r.status) }}</span>
                 {% endif %}
-                {% if r.kind == "ORDER" %}<span class="badge text-bg-light border">Orden</span>{% endif %}
               </span>
-              <span class="small text-body-secondary text-truncate">
+              <span class="small text-truncate" style="color: var(--pc-muted);">
                 Depósito {{ r.store_code or "—" }}
                 &middot; {{ entry.creator.description if entry.creator else r.created_by }}
                 &middot; {{ entry.total_counted }} productos
@@ -116,9 +99,9 @@
           </div>
         </li>
       {% else %}
-        <li class="list-group-item border-0 text-center text-body-secondary py-5">
-          <h5 class="fw-semibold text-body">No hay reportes</h5>
-          <p class="mb-0">No existen reportes para este período y filtro.</p>
+        <li class="list-group-item border-0 text-center py-5">
+          <h5 class="fw-semibold">No hay reportes</h5>
+          <p class="mb-0" style="color: var(--pc-muted);">No existen reportes para este período y filtro.</p>
         </li>
       {% endfor %}
     </ul>

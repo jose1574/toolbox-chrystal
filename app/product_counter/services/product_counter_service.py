@@ -94,6 +94,7 @@ DUE_STATUS_LABELS = {
 }
 DUE_FILTER_LABELS = {
     "due": "Por contar",
+    "never": "Nunca contados",
     "soon": "Cercanos",
     "ok": "Al día",
     "": "Todos",
@@ -415,6 +416,8 @@ def list_due_products(status_filter="", search="", page=1, page_size=FREE_PAGE_S
         stats[status] += 1
 
         if status_filter == "due" and status not in ("never", "overdue"):
+            continue
+        if status_filter == "never" and status != "never":
             continue
         if status_filter == "soon" and status != "soon":
             continue
@@ -1481,10 +1484,10 @@ def get_orders_for_user(
     search="",
 ):
     """Órdenes del período: el supervisor ve todas; el contador, las suyas
-    (asignadas o donde es colaborador)."""
-    query = ProductCounterOrder.query.filter(
-        ProductCounterOrder.period_id == period.id
-    )
+    (asignadas o donde fue agregado como colaborador por un supervisor)."""
+    query = ProductCounterOrder.query
+    if period is not None:
+        query = query.filter(ProductCounterOrder.period_id == period.id)
     term = (search or "").strip()
     if term:
         like_term = f"%{term}%"
@@ -1501,16 +1504,12 @@ def get_orders_for_user(
         row[0] for row in collab_ids.all()
     }
 
-    if not is_supervisor and not include_available:
+    if not is_supervisor:
         query = query.filter(
             or_(
                 ProductCounterOrder.assigned_to == user_code,
                 ProductCounterOrder.id.in_(user_collaboration_ids or {-1}),
             )
-        )
-    elif not is_supervisor and include_available:
-        query = query.filter(
-            ProductCounterOrder.status.in_(["PENDING", "IN_PROGRESS"])
         )
 
     if status_filter:
@@ -1521,6 +1520,12 @@ def get_orders_for_user(
         return []
 
     order_ids = [o.id for o in orders]
+    period_names = {
+        row.id: row.name
+        for row in ProductCounterPeriod.query.filter(
+            ProductCounterPeriod.id.in_({o.period_id for o in orders})
+        ).all()
+    }
 
     # Totales por orden (ítems, contados, conflictos abiertos)
     item_totals = dict(
@@ -1562,6 +1567,7 @@ def get_orders_for_user(
         result.append(
             {
                 "order": order,
+                "period_name": period_names.get(order.period_id, "—"),
                 "total_items": item_totals.get(order.id, 0),
                 "counted_items": item_counted.get(order.id, 0),
                 "open_conflicts": conflict_totals.get(order.id, 0),
@@ -1594,38 +1600,15 @@ def user_can_access_order(order, user_code, is_supervisor):
 
 
 def user_can_view_order(order, user_code, is_supervisor):
-    """Permite consultar una orden abierta antes de unirse como colaborador."""
-    if user_can_access_order(order, user_code, is_supervisor):
-        return True
-    return order is not None and order.status in ("PENDING", "IN_PROGRESS")
+    """Una orden solo es visible para sus participantes definidos."""
+    return user_can_access_order(order, user_code, is_supervisor)
 
 
 def join_order(order, user_code):
-    """Permite que un contador se una a otra orden abierta."""
-    if order.status not in ("PENDING", "IN_PROGRESS"):
-        raise ValueError("La orden ya no admite colaboradores.")
-    if order.assigned_to == user_code:
-        raise ValueError("Esta orden ya está asignada a tu usuario.")
-    existing = ProductCounterOrderCollaborator.query.filter_by(
-        order_id=order.id, user_code=user_code
-    ).first()
-    if existing:
-        return existing
-    try:
-        collaborator = ProductCounterOrderCollaborator(
-            order_id=order.id,
-            user_code=user_code,
-            added_by=user_code,
-        )
-        db.session.add(collaborator)
-        if order.status == "PENDING":
-            order.status = "IN_PROGRESS"
-        order.updated_at = datetime.now()
-        db.session.commit()
-        return collaborator
-    except Exception:
-        db.session.rollback()
-        raise
+    """Las colaboraciones se asignan explícitamente al crear o editar la orden."""
+    raise ValueError(
+        "Esta orden tiene participantes definidos. Solicita al supervisor que te agregue como colaborador."
+    )
 
 
 def get_order_collaborators(order):
@@ -1774,6 +1757,36 @@ def add_order_products(order, user_code, products_raw):
     return added
 
 
+def remove_order_product(order, product_code):
+    """Quita un producto todavía no contado de una orden abierta."""
+    if order.status not in ("PENDING", "IN_PROGRESS"):
+        raise ValueError("Solo se pueden editar órdenes pendientes o en curso.")
+
+    item = ProductCounterOrderItem.query.filter_by(
+        order_id=order.id, product_code=(product_code or "").strip().upper()
+    ).first()
+    if item is None:
+        raise ValueError("Ese producto no está en la orden.")
+
+    has_counts = ProductCounterCount.query.filter_by(
+        order_id=order.id, product_code=item.product_code
+    ).first()
+    if has_counts or item.status == "COUNTED":
+        raise ValueError(
+            "No se puede quitar porque ya tiene conteos registrados. "
+            "Se conserva para no perder el historial de quién contó."
+        )
+
+    try:
+        db.session.delete(item)
+        order.updated_at = datetime.now()
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
+    return item.product_code
+
+
 def add_order_collaborator(order, user_code, collaborator_code):
     """Agrega un colaborador a la orden."""
     collaborator_code = (collaborator_code or "").strip()
@@ -1903,7 +1916,7 @@ def get_order_rows(order, viewer_code, is_supervisor):
     return rows
 
 
-def save_order_count(order, viewer_code, product_code, counted_raw):
+def save_order_count(order, viewer_code, product_code, counted_raw, observation=""):
     """Guarda el conteo de un ítem de orden y detecta conflictos con
     los conteos de otros usuarios sobre el mismo producto."""
     if order.status not in ("PENDING", "IN_PROGRESS"):
@@ -1928,6 +1941,9 @@ def save_order_count(order, viewer_code, product_code, counted_raw):
         raise ValueError("Ingresa una cantidad válida.")
     if counted < 0:
         raise ValueError("La cantidad no puede ser negativa.")
+    observation = (observation or "").strip()
+    if len(observation) > 1000:
+        raise ValueError("La observación no puede superar 1000 caracteres.")
 
     stock_map = get_stock_map([product_code], order.store_code)
     system_qty = float(stock_map.get(product_code, 0.0))
@@ -1975,6 +1991,7 @@ def save_order_count(order, viewer_code, product_code, counted_raw):
         item.counted_qty = counted
         item.counted_by = viewer_code
         item.counted_at = datetime.now()
+        item.observation = observation or None
         item.status = "COUNTED"
         if order.status == "PENDING":
             order.status = "IN_PROGRESS"

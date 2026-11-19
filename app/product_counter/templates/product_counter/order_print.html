@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ order.code }} — Orden de conteo</title>
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; padding: 24px; color: #111; font: 14px/1.4 Arial, sans-serif; }
+    .sheet { max-width: 900px; margin: 0 auto; }
+    .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; border-bottom: 2px solid #222; padding-bottom: 12px; }
+    h1 { margin: 0 0 4px; font-size: 23px; }
+    h2 { margin: 22px 0 8px; font-size: 16px; }
+    .muted { color: #555; }
+    .code { border: 1px solid #222; padding: 8px 12px; font-size: 18px; font-weight: 700; white-space: nowrap; }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; margin-top: 14px; }
+    .meta div { border-bottom: 1px solid #aaa; padding: 4px 0; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border: 1px solid #555; padding: 7px; text-align: left; }
+    th { background: #eee; }
+    td.qty { width: 130px; }
+    td.note { width: 180px; }
+    .signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; margin-top: 54px; }
+    .signature { border-top: 1px solid #222; padding-top: 7px; text-align: center; }
+    .actions { display: flex; justify-content: flex-end; gap: 8px; margin: 0 auto 16px; max-width: 900px; }
+    button { border: 1px solid #444; border-radius: 4px; background: white; padding: 8px 14px; cursor: pointer; }
+    @media (max-width: 600px) {
+      body { padding: 12px; font-size: 12px; }
+      .meta { grid-template-columns: 1fr; gap: 3px; }
+      th, td { padding: 5px 4px; }
+      table { table-layout: fixed; }
+      th:nth-child(1), td:nth-child(1) { width: 8%; }
+      th:nth-child(2), td:nth-child(2) { width: 22%; }
+      th:nth-child(4), td:nth-child(4) { width: 20%; }
+      th:nth-child(5), td:nth-child(5) { width: 24%; }
+      th, td { overflow-wrap: anywhere; word-break: break-word; }
+      .signatures { gap: 18px; margin-top: 38px; }
+    }
+    @media print {
+      body { padding: 0; font-size: 11pt; }
+      .actions { display: none; }
+      .sheet { max-width: none; }
+      tr { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="actions">
+    <button type="button" onclick="window.print()">Imprimir</button>
+    <button type="button" onclick="window.close()">Cerrar</button>
+  </div>
+  <main class="sheet">
+    <header class="top">
+      <div>
+        <h1>Orden de conteo físico de inventario</h1>
+        <div class="muted">Documento de trabajo — Contador de Productos</div>
+      </div>
+      <div class="code">{{ order.code }}</div>
+    </header>
+
+    <section class="meta" aria-label="Datos de la orden">
+      <div><strong>Nombre:</strong> {{ order.name }}</div>
+      <div><strong>Período:</strong> {{ period.name if period else "—" }}</div>
+      <div><strong>Depósito:</strong> {{ store.code ~ " — " ~ store.description if store else order.store_code }}</div>
+      <div><strong>Contador asignado:</strong> {{ assigned_user.description if assigned_user else order.assigned_to }} ({{ order.assigned_to }})</div>
+      <div><strong>Creada por:</strong> {{ order.created_by }}</div>
+      <div><strong>Fecha de creación:</strong> {{ order.created_at.strftime("%d/%m/%Y %H:%M") if order.created_at else "—" }}</div>
+      <div><strong>Estado:</strong> {{ order.status }}</div>
+      <div><strong>Productos:</strong> {{ items|length }}</div>
+    </section>
+
+    <h2>Productos asignados para contar</h2>
+    <table>
+      <thead>
+        <tr><th style="width: 42px">N.º</th><th>Código</th><th>Descripción</th><th class="qty">Cantidad física</th><th class="note">Observaciones</th></tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+          {% set product = products.get(item.product_code) %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td>{{ item.product_code }}</td>
+            <td>{{ product.description if product else "Producto no disponible" }}</td>
+            <td class="qty">
+              {% if item.counted_qty is not none %}{{ "%.2f"|format(item.counted_qty) }}{% else %}Pendiente{% endif %}
+            </td>
+            <td class="note">{{ item.observation or "—" }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5">Esta orden todavía no tiene productos.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <p class="muted">La cantidad física y las observaciones corresponden al último conteo registrado de cada producto.</p>
+    <section class="signatures" aria-label="Firmas">
+      <div class="signature">Firma del supervisor que autoriza</div>
+      <div class="signature">Firma del contador que recibe la orden</div>
+    </section>
+  </main>
+</body>
+</html>

@@ -12,44 +12,50 @@
 {% endblock %}
 
 {% block content %}
-<style>
-  .pc-title { font-size: 1.35rem; }
-  @media (min-width: 768px) { .pc-title { font-size: 1.75rem; } }
-</style>
-
 <div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
-  <h1 class="fw-semibold text-body mb-1 pc-title">Inventario libre</h1>
-  <p class="text-body-secondary mb-4">
-    Selecciona el depósito donde vas a iniciar el conteo. El depósito queda fijo
-    durante toda la sesión de conteo y puedes cambiarlo antes de enviar el reporte.
-  </p>
-
-  <div class="row justify-content-center">
-    <div class="col-12 col-md-6 col-lg-5">
-      <div class="card border border-secondary-subtle bg-body shadow-sm">
-        <div class="card-body p-4">
-          <h5 class="fw-semibold text-body mb-3">Depósito de conteo</h5>
-          <form method="post" action="{{ url_for('product_counter.free_inventory_select_store') }}">
-            <div class="mb-3">
-              <label for="store_code" class="form-label small fw-semibold text-uppercase text-body-secondary">Depósito</label>
-              <select class="form-select form-select-lg" id="store_code" name="store_code" required>
-                <option value="" selected disabled>Elige un depósito...</option>
-                {% for s in stores %}
-                  <option value="{{ s.code }}">{{ s.code }} — {{ s.description }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <button type="submit" class="btn btn-primary w-100">Iniciar conteo</button>
-          </form>
-        </div>
-      </div>
-
-      <div class="d-flex justify-content-between small text-body-secondary mt-3">
-        <span>Período: <strong>{{ period.name }}</strong></span>
-        <span>{{ role_label }}</span>
+  <div class="pc-hero">
+    <div class="pc-hero__main">
+      <span class="pc-hero__icon" aria-hidden="true">
+        <svg fill="currentColor" viewBox="0 0 24 24"><path d="M20 6h-4V4c0-1.1-.9-2-2-2h-4c-1.1 0-2 .9-2 2v2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10-2h4v2h-4V4zm10 16H4V8h16v12z"/></svg>
+      </span>
+      <div class="pc-hero__body">
+        <h1 class="pc-hero__title">Elige tu depósito de trabajo</h1>
+        <p class="pc-hero__subtitle">
+          Toca la bahía o depósito donde vas a contar. Quedará fijado durante la sesión y podrás cambiarlo antes de enviar el reporte.
+        </p>
       </div>
     </div>
+    <div class="pc-hero__actions">
+      <span class="pc-pill pc-pill--signal">{{ period.name }}</span>
+    </div>
   </div>
+
+  {% if focus_product %}
+    <div class="alert alert-info py-2 small mb-3" role="status">
+      Selecciona el depósito para abrir directamente el conteo del producto <span class="pc-code ms-1">{{ focus_product }}</span>.
+    </div>
+  {% endif %}
+
+  <div class="pc-section-label">Depósitos disponibles</div>
+
+  <form method="post" action="{{ url_for('product_counter.free_inventory_select_store') }}">
+    <div class="pc-bay-grid">
+      {% for s in stores %}
+        <button type="submit" name="store_code" value="{{ s.code }}" class="pc-bay-card">
+          <div class="pc-bay-card__head">
+            <span class="pc-code">{{ s.code }}</span>
+            <span class="pc-bay-card__icon" aria-hidden="true">
+              <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3L2 8v13h5v-7h10v7h5V8L12 3zm3 18h-6v-5h6v5z"/></svg>
+            </span>
+          </div>
+          <div class="pc-bay-card__title">{{ s.description }}</div>
+          <div class="pc-bay-card__hint">Entrar a contar &rarr;</div>
+        </button>
+      {% else %}
+        <div class="pc-hint">No se encontraron depósitos activos para iniciar conteo.</div>
+      {% endfor %}
+    </div>
+  </form>
 </div>
 {% endblock %}
 

@@ -10395,6 +10395,7 @@ class ProductCounterOrderItem(db.Model):
     counted_qty = db.Column(db.Double(53))
     counted_by = db.Column(db.String(50))
     counted_at = db.Column(db.DateTime)
+    observation = db.Column(db.Text)
 
 
 class ProductCounterOrderCollaborator(db.Model):

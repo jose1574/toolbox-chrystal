@@ -30,45 +30,44 @@
   <form method="get" class="row g-2 align-items-end mb-3">
     <div class="col-6 col-md-3">
       <label class="form-label small fw-semibold" for="hp-period">Período</label>
-      <select class="form-select form-select-sm" id="hp-period" name="period">
+      <select class="form-select form-select-sm" id="hp-period" name="period" onchange="this.form.submit()">
         {% for p in periods %}<option value="{{ p.id }}" {% if selected_period == p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
       </select>
     </div>
     <div class="col-6 col-md-3">
       <label class="form-label small fw-semibold" for="hp-store">Depósito</label>
-      <select class="form-select form-select-sm" id="hp-store" name="store">
+      <select class="form-select form-select-sm" id="hp-store" name="store" onchange="this.form.submit()">
         {% for s in stores %}<option value="{{ s.code }}" {% if selected_store == s.code %}selected{% endif %}>{{ s.code }} — {{ s.description }}</option>{% endfor %}
       </select>
     </div>
     <div class="col-6 col-md-3">
       <label class="form-label small fw-semibold" for="hp-user">Conteos de</label>
-      <select class="form-select form-select-sm" id="hp-user" name="user">
+      <select class="form-select form-select-sm" id="hp-user" name="user" onchange="this.form.submit()">
         <option value="all" {% if selected_user == "all" %}selected{% endif %}>Todos los usuarios</option>
         {% for u in count_users %}<option value="{{ u.code }}" {% if selected_user == u.code %}selected{% endif %}>{{ u.code }} — {{ u.description }}</option>{% endfor %}
       </select>
     </div>
     <div class="col-6 col-md-3">
       <label class="form-label small fw-semibold" for="hp-dept">Departamento</label>
-      <select class="form-select form-select-sm" id="hp-dept" name="department">
+      <select class="form-select form-select-sm" id="hp-dept" name="department" onchange="this.form.submit()">
         <option value="">Todos</option>
         {% for d in departments %}<option value="{{ d.code }}" {% if department == d.code %}selected{% endif %}>{{ d.description }}</option>{% endfor %}
       </select>
     </div>
     <div class="col-12 col-md-6">
       <label class="form-label small fw-semibold" for="hp-q">Buscar producto</label>
-      <input class="form-control form-control-sm" id="hp-q" name="q" value="{{ search }}" placeholder="Nombre, código o referencia">
+      <input type="search" class="form-control form-control-sm" id="hp-q" name="q" value="{{ search }}" placeholder="Nombre, código o referencia" autocomplete="off" data-pc-live-search>
     </div>
     <div class="col-6 col-md-3">
       <label class="form-label small fw-semibold" for="hp-status">Estado</label>
-      <select class="form-select form-select-sm" id="hp-status" name="status">
+      <select class="form-select form-select-sm" id="hp-status" name="status" onchange="this.form.submit()">
         <option value="" {% if not status_filter %}selected{% endif %}>Todos</option>
         <option value="counted" {% if status_filter == "counted" %}selected{% endif %}>Contados</option>
         <option value="pending" {% if status_filter == "pending" %}selected{% endif %}>Pendientes</option>
       </select>
     </div>
-    <div class="col-6 col-md-3 d-flex gap-2">
-      <button type="submit" class="btn btn-primary btn-sm">Filtrar</button>
-      <a href="{{ url_for('product_counter.history') }}" class="btn btn-outline-secondary btn-sm">Limpiar</a>
+    <div class="col-6 col-md-3 d-flex align-items-center">
+      <a href="{{ url_for('product_counter.history') }}" class="btn btn-link btn-sm px-0">Limpiar filtros</a>
     </div>
   </form>
 

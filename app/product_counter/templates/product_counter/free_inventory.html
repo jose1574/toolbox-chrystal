@@ -12,108 +12,88 @@
 {% endblock %}
 
 {% block content %}
-<style>
-  .pc-title { font-size: 1.35rem; }
-  @media (min-width: 768px) { .pc-title { font-size: 1.75rem; } }
-  .pc-item {
-    font-size: .85rem;
-    line-height: 1.25;
-    min-height: 38px;
-    cursor: pointer;
-    transition: background-color .12s ease;
-  }
-  .pc-item:hover, .pc-item:focus-visible { background-color: var(--bs-tertiary-bg); }
-  .pc-item-name { max-width: 100%; }
-  @media (min-width: 768px) { .pc-item { font-size: .9rem; min-height: 42px; } }
-</style>
-
-<div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
-  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 gap-md-3 mb-3">
-    <div>
-      <h1 class="fw-semibold text-body mb-1 pc-title">Inventario libre</h1>
-      <p class="text-body-secondary mb-0">
-        Depósito: <strong>{{ store.code }} — {{ store.description }}</strong>
-        &middot; Período: <strong>{{ period.name }}</strong>
-      </p>
+<div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-5">
+  <div class="pc-hero">
+    <div class="pc-hero__main">
+      <div class="pc-hero__body">
+        <div class="small text-body-secondary mb-1">
+          {{ store.code }} &mdash; {{ store.description }} &middot; {{ period.name }}
+        </div>
+        <h1 class="pc-hero__title">Conteo en pasillo</h1>
+      </div>
     </div>
-    <div class="d-flex gap-2 flex-wrap">
+    <div class="pc-hero__actions">
       <a href="{{ url_for('product_counter.free_inventory_change_store') }}" class="btn btn-outline-secondary btn-sm">
-        Cambiar depósito
+        Depósito
       </a>
       <a href="{{ url_for('product_counter.free_inventory_summary') }}" class="btn btn-primary btn-sm">
-        Resumen y envío
-        {% if draft_count %}
-          <span class="badge text-bg-light ms-1">{{ draft_count }}</span>
-        {% endif %}
+        Enviar {% if draft_count %}({{ draft_count }}){% endif %}
       </a>
     </div>
   </div>
 
-  {# Filtros #}
-  <form method="get" class="row g-2 align-items-end mb-3">
-    <div class="col-12 col-md-6">
-      <label class="form-label small fw-semibold text-uppercase text-body-secondary" for="f-q">Buscar</label>
-      <div class="input-group input-group-sm">
-        <input type="text" class="form-control" id="f-q" name="q"
-               value="{{ query_args.q }}" placeholder="Código o descripción...">
-        <button type="submit" class="btn btn-outline-primary">Filtrar</button>
+  <div class="pc-mobile-guide" aria-label="Cómo registrar un conteo">
+    <div class="pc-mobile-guide__step">
+      <span class="pc-mobile-guide__number">1</span>
+      <span><strong>Busca</strong><small>por código o nombre</small></span>
+    </div>
+    <div class="pc-mobile-guide__step">
+      <span class="pc-mobile-guide__number">2</span>
+      <span><strong>Abre</strong><small>el producto del pasillo</small></span>
+    </div>
+    <div class="pc-mobile-guide__step">
+      <span class="pc-mobile-guide__number">3</span>
+      <span><strong>Cuenta</strong><small>y guarda la cantidad</small></span>
+    </div>
+  </div>
+
+  {# Buscador y filtros compactos optimizados para celular #}
+  <form method="get" class="pc-free-filters mb-3">
+    <div class="input-group mb-2">
+      <input type="search" class="form-control" id="f-q" name="q"
+             value="{{ query_args.q }}" placeholder="Buscar código o nombre..." aria-label="Buscar producto por código o nombre"
+             autocomplete="off" data-pc-live-search>
+    </div>
+    <div class="row g-2">
+      <div class="col-6 col-md-4">
+        <label class="visually-hidden" for="f-dept">Filtrar por pasillo o departamento</label>
+        <select class="form-select form-select-sm" id="f-dept" name="department" aria-label="Filtrar por pasillo o departamento" onchange="this.form.submit()">
+          <option value="">Todos los pasillos</option>
+          {% for d in departments %}
+            <option value="{{ d.code }}" {% if query_args.department == d.code %}selected{% endif %}>
+              {{ d.description }}
+            </option>
+          {% endfor %}
+        </select>
       </div>
-    </div>
-    <div class="col-6 col-md-3">
-      <label class="form-label small fw-semibold text-uppercase text-body-secondary" for="f-dept">Departamento</label>
-      <select class="form-select form-select-sm" id="f-dept" name="department">
-        <option value="">Todos</option>
-        {% for d in departments %}
-          <option value="{{ d.code }}" {% if query_args.department == d.code %}selected{% endif %}>
-            {{ d.description }}
-          </option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-6 col-md-3">
-      <label class="form-label small fw-semibold text-uppercase text-body-secondary" for="f-user">Conteo de</label>
-      <select class="form-select form-select-sm" id="f-user" name="user">
-        {% for u in count_users %}
-          <option value="{{ u.code }}" {% if view_user == u.code %}selected{% endif %}>
-            {{ u.code }} — {{ u.description }}
-          </option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-12 col-md-6">
-      <label class="form-label small fw-semibold text-uppercase text-body-secondary d-block mb-1">Estado</label>
-      <div class="btn-group btn-group-sm w-100" role="group" aria-label="Estado del conteo">
-        <input type="radio" class="btn-check" name="status" id="st-all" value="all"
-               {% if query_args.status == 'all' %}checked{% endif %}
-               onchange="this.form.submit()">
-        <label class="btn btn-outline-secondary" for="st-all">Todos</label>
-        <input type="radio" class="btn-check" name="status" id="st-pending" value="pending"
-               {% if query_args.status == 'pending' %}checked{% endif %}
-               onchange="this.form.submit()">
-        <label class="btn btn-outline-secondary" for="st-pending">Pendientes</label>
-        <input type="radio" class="btn-check" name="status" id="st-counted" value="counted"
-               {% if query_args.status == 'counted' %}checked{% endif %}
-               onchange="this.form.submit()">
-        <label class="btn btn-outline-secondary" for="st-counted">Contados</label>
+      <div class="col-6 col-md-4">
+        <label class="visually-hidden" for="f-status">Filtrar por estado del conteo</label>
+        <select class="form-select form-select-sm" id="f-status" name="status" aria-label="Filtrar por estado del conteo" onchange="this.form.submit()">
+          <option value="all" {% if query_args.status == 'all' %}selected{% endif %}>Estado: Todos</option>
+          <option value="pending" {% if query_args.status == 'pending' %}selected{% endif %}>Pendientes</option>
+          <option value="counted" {% if query_args.status == 'counted' %}selected{% endif %}>Contados</option>
+        </select>
       </div>
-    </div>
-    <div class="col-12 col-md-6 d-flex align-items-center">
-      {% if query_args.status != 'all' or query_args.department or query_args.q or view_user != current_user.code %}
-        <a href="{{ url_for('product_counter.free_inventory') }}" class="btn btn-link btn-sm px-0">Limpiar filtros</a>
-      {% endif %}
+      <div class="col-12 col-md-4">
+        <label class="visually-hidden" for="f-user">Ver conteos de</label>
+        <select class="form-select form-select-sm" id="f-user" name="user" aria-label="Ver conteos de" onchange="this.form.submit()">
+          {% for u in count_users %}
+            <option value="{{ u.code }}" {% if view_user == u.code %}selected{% endif %}>
+              {{ u.code }} — {{ u.description }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
     </div>
   </form>
 
-  {# Lista compacta de productos #}
-  <div class="card border border-secondary-subtle bg-body shadow-sm">
-    <div class="card-header bg-body d-flex justify-content-between align-items-center small">
-      <span class="text-body-secondary">
-        {{ pagination.total }} productos &middot; toca uno para contarlo
-      </span>
-      <span class="text-body-secondary">
-        Página {{ pagination.page }}/{{ pagination.pages }}
-      </span>
-    </div>
+  <div class="pc-list-caption">
+    <span class="pc-list-caption__count">{{ pagination.total }} productos</span>
+    <span>Selecciona un producto para registrar o revisar su conteo.</span>
+  </div>
+
+  {# Lista limpia optimizada para toque de pulgar #}
+  <div class="card">
     <ul class="list-group list-group-flush">
       {% for row in rows %}
         {% include "product_counter/partials/free_item.html" %}
@@ -124,22 +104,16 @@
       {% endfor %}
     </ul>
     {% if pagination.pages > 1 %}
-      <div class="card-footer d-flex justify-content-between align-items-center small bg-body">
-        <span class="text-body-secondary d-none d-sm-inline">
-          {{ pagination.total }} productos
-        </span>
-        <div class="btn-group btn-group-sm ms-auto">
+      <div class="card-footer d-flex justify-content-between align-items-center small">
+        <span class="text-body-secondary">Pág. {{ pagination.page }}/{{ pagination.pages }}</span>
+        <div class="btn-group btn-group-sm">
           {% if pagination.has_prev %}
             <a class="btn btn-outline-secondary"
-               href="{{ url_for('product_counter.free_inventory', page=pagination.prev_num, **query_args) }}">
-              Anterior
-            </a>
+               href="{{ url_for('product_counter.free_inventory', page=pagination.prev_num, **query_args) }}">Anterior</a>
           {% endif %}
           {% if pagination.has_next %}
             <a class="btn btn-outline-secondary"
-               href="{{ url_for('product_counter.free_inventory', page=pagination.next_num, **query_args) }}">
-              Siguiente
-            </a>
+               href="{{ url_for('product_counter.free_inventory', page=pagination.next_num, **query_args) }}">Siguiente</a>
           {% endif %}
         </div>
       </div>
@@ -147,12 +121,30 @@
   </div>
 </div>
 
-{# Modal de detalle del producto #}
-<div class="modal fade" id="pc-detail-modal" tabindex="-1" aria-labelledby="pc-detail-title" aria-hidden="true">
+{% if open_product %}
+  <script>
+    (() => {
+      const openRequestedProduct = () => {
+        const code = {{ open_product|tojson }};
+        const button = [...document.querySelectorAll("[data-product-code]")]
+          .find((item) => item.dataset.productCode === code);
+        if (button) button.click();
+      };
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", openRequestedProduct, { once: true });
+      } else {
+        openRequestedProduct();
+      }
+    })();
+  </script>
+{% endif %}
+
+{# Bottom Sheet táctil en celular / Modal limpio en tablet #}
+<div class="modal fade pc-bottom-sheet" id="pc-detail-modal" tabindex="-1" aria-labelledby="pc-detail-title" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header py-2">
-        <h2 class="modal-title small fw-semibold text-body-secondary mb-0" id="pc-detail-title">Detalle del producto</h2>
+        <h2 class="modal-title small fw-semibold text-body-secondary mb-0" id="pc-detail-title">Registrar conteo</h2>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
       <div class="modal-body" id="pc-detail-body"
@@ -162,6 +154,96 @@
     </div>
   </div>
 </div>
+
+<script>
+  (() => {
+    const panel = document.getElementById("pc-detail-body");
+    const modalElement = document.getElementById("pc-detail-modal");
+    if (!panel || !modalElement) return;
+
+    let multiplier = 1;
+
+    const updateDifference = (input) => {
+      const liveDiff = panel.querySelector("#pc-live-diff");
+      if (!liveDiff) return;
+
+      const raw = input.value.trim();
+      if (raw === "" || !Number.isFinite(Number(raw))) {
+        liveDiff.textContent = "Pendiente";
+        liveDiff.className = "pc-num fw-semibold text-body-secondary";
+        return;
+      }
+
+      const difference = Math.max(0, Number(raw)) - Number(input.dataset.systemQty || 0);
+      const result = document.createElement("span");
+      result.className = "pc-live-state";
+
+      if (difference > 0.0001) {
+        result.classList.add("pc-live-state--ok");
+        result.textContent = `+${difference.toFixed(2)} Sobrante`;
+      } else if (difference < -0.0001) {
+        result.classList.add("pc-live-state--danger");
+        result.textContent = `${difference.toFixed(2)} Faltante`;
+      } else {
+        result.classList.add("pc-live-state--ok");
+        result.textContent = "Exacto";
+      }
+
+      liveDiff.replaceChildren(result);
+      liveDiff.className = "pc-num fw-semibold";
+    };
+
+    panel.addEventListener("input", (event) => {
+      const input = event.target.closest("#pc-detail-qty");
+      if (input) updateDifference(input);
+    });
+
+    panel.addEventListener("click", (event) => {
+      const multiplierButton = event.target.closest("[data-pc-mult]");
+      if (multiplierButton) {
+        multiplier = Number(multiplierButton.dataset.pcMult) || 1;
+        panel.querySelectorAll("[data-pc-mult]").forEach((button) => {
+          const selected = button === multiplierButton;
+          button.classList.toggle("active", selected);
+          button.setAttribute("aria-pressed", String(selected));
+        });
+        const status = panel.querySelector("#pc-mult-status");
+        if (status) {
+          status.textContent = `Cada toque de + o − ajusta ${multiplier} ${multiplier === 1 ? "unidad" : "unidades"}.`;
+        }
+        return;
+      }
+
+      const input = panel.querySelector("#pc-detail-qty");
+      if (!input) return;
+
+      const stepButton = event.target.closest("[data-pc-step]");
+      if (stepButton) {
+        const current = Number(input.value) || 0;
+        const step = Number(stepButton.dataset.pcStep) || 0;
+        const next = Math.max(0, current + step * multiplier);
+        input.value = Number.isInteger(next) ? String(next) : next.toFixed(2);
+        updateDifference(input);
+        input.focus({ preventScroll: true });
+        return;
+      }
+
+      const matchButton = event.target.closest("[data-pc-match]");
+      if (matchButton) {
+        const systemQuantity = Number(input.dataset.systemQty) || 0;
+        input.value = Number.isInteger(systemQuantity) ? String(systemQuantity) : systemQuantity.toFixed(2);
+        updateDifference(input);
+        input.focus({ preventScroll: true });
+      }
+    });
+
+    document.body.addEventListener("htmx:afterSwap", (event) => {
+      if (event.detail.target === panel && panel.querySelector("[data-pc-close-after-save]")) {
+        bootstrap.Modal.getOrCreateInstance(modalElement).hide();
+      }
+    });
+  })();
+</script>
 {% endblock %}
 
 {% block page_footer %}

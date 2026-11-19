@@ -4,13 +4,20 @@ from flask import Response, flash, redirect, render_template, request, session, 
 from flask_login import current_user, login_required
 
 from app import db
-from app.models import ProductCounterConflict, ProductCounterPeriod
+from app.models import (
+    Product,
+    ProductCounterConflict,
+    ProductCounterOrderItem,
+    ProductCounterPeriod,
+    User,
+)
 from app.product_counter import product_counter_bp
 from app.product_counter.services import product_counter_service as service
 from app.product_counter.services.report_pdf_service import render_report_pdf
 from app.reports.utils import render_pdf
 
 STORE_SESSION_KEY = "product_counter_store"
+FOCUS_PRODUCT_SESSION_KEY = "product_counter_focus_product"
 
 
 def _page_context(**extra):
@@ -177,6 +184,29 @@ def due():
     )
 
 
+@product_counter_bp.route("/due/count/<product_code>")
+@login_required
+def due_count(product_code):
+    """Abre el conteo del producto seleccionado desde la lista por contar."""
+    product = Product.query.filter_by(code=product_code).first()
+    if product is None:
+        flash("No se encontró ese producto.", "warning")
+        return redirect(url_for("product_counter.due"))
+
+    store_code = session.get(STORE_SESSION_KEY)
+    if not store_code:
+        session[FOCUS_PRODUCT_SESSION_KEY] = product.code
+        return redirect(url_for("product_counter.free_inventory"))
+
+    return redirect(
+        url_for(
+            "product_counter.free_inventory",
+            q=product.code,
+            open_product=product.code,
+        )
+    )
+
+
 @product_counter_bp.route("/period/close", methods=["POST"])
 @login_required
 def period_close():
@@ -243,7 +273,10 @@ def free_inventory():
     if not store_code:
         return render_template(
             "product_counter/free_inventory_select.html",
-            **_page_context(stores=service.get_stores()),
+            **_page_context(
+                stores=service.get_stores(),
+                focus_product=session.get(FOCUS_PRODUCT_SESSION_KEY),
+            ),
         )
 
     # Paso 2: listado con filtros
@@ -290,6 +323,7 @@ def free_inventory():
             view_user=view_user,
             draft=draft,
             draft_count=draft_count,
+            open_product=request.args.get("open_product", ""),
         ),
     )
 
@@ -303,6 +337,15 @@ def free_inventory_select_store():
         flash("Selecciona un depósito válido para iniciar el conteo.", "warning")
         return redirect(url_for("product_counter.free_inventory"))
     session[STORE_SESSION_KEY] = store.code
+    focus_product = session.pop(FOCUS_PRODUCT_SESSION_KEY, None)
+    if focus_product:
+        return redirect(
+            url_for(
+                "product_counter.free_inventory",
+                q=focus_product,
+                open_product=focus_product,
+            )
+        )
     return redirect(url_for("product_counter.free_inventory"))
 
 
@@ -462,14 +505,48 @@ def free_inventory_submit():
 @product_counter_bp.route("/orders")
 @login_required
 def orders():
+    if not service.is_supervisor(current_user):
+        return redirect(url_for("product_counter.order_history"))
+
+    period = service.get_or_create_active_period(current_user.code)
+    return render_template(
+        "product_counter/orders.html",
+        **_page_context(
+            period=period,
+            orders_list=[],
+            is_supervisor_page=True,
+            show_history=False,
+            status_filter="",
+            view_all=False,
+            search="",
+            order_statuses=service.ORDER_STATUS_LABELS_EXTENDED,
+            stores=service.get_stores(),
+            assignable_users=service.get_users_for_assignment(),
+            product_choices=service.search_order_products(),
+            departments=service.get_departments(),
+        ),
+    )
+
+
+@product_counter_bp.route("/orders/history")
+@login_required
+def order_history():
     period = service.get_or_create_active_period(current_user.code)
     is_sup = service.is_supervisor(current_user)
     status_filter = request.args.get("status", "")
-    view_all = request.args.get("view") == "all"
+    # Las órdenes de otros usuarios no son disponibles públicamente.
+    # Un contador solo ve aquellas a las que fue asignado o agregado.
+    view_all = False
     search = (request.args.get("q") or "").strip()
+    period_id = request.args.get("period_id", type=int)
+    selected_period = (
+        ProductCounterPeriod.query.filter_by(id=period_id).first()
+        if period_id
+        else None
+    )
 
     orders_list = service.get_orders_for_user(
-        period, current_user.code, is_sup, status_filter,
+        selected_period, current_user.code, is_sup, status_filter,
         include_available=view_all,
         search=search,
     )
@@ -483,11 +560,14 @@ def orders():
             status_filter=status_filter,
             view_all=view_all,
             search=search,
+            show_history=True,
+            periods=ProductCounterPeriod.query.order_by(
+                ProductCounterPeriod.date_from.desc()
+            ).all(),
+            selected_period_id=period_id,
+            selected_period_name=selected_period.name if selected_period else None,
             order_statuses=service.ORDER_STATUS_LABELS_EXTENDED,
             stores=service.get_stores(),
-            assignable_users=service.get_users_for_assignment(),
-            product_choices=service.search_order_products(),
-            departments=service.get_departments(),
         ),
     )
 
@@ -541,10 +621,10 @@ def _get_accessible_order_or_404(order_id, allow_open_view=False):
 @product_counter_bp.route("/orders/<int:order_id>")
 @login_required
 def order_detail(order_id):
-    order = _get_accessible_order_or_404(order_id, allow_open_view=True)
+    order = _get_accessible_order_or_404(order_id)
     if order is None:
         flash("Orden no encontrada o sin acceso.", "warning")
-        return redirect(url_for("product_counter.orders"))
+        return redirect(url_for("product_counter.order_history"))
 
     is_sup = service.is_supervisor(current_user)
     rows = service.get_order_rows(order, current_user.code, is_sup)
@@ -562,12 +642,40 @@ def order_detail(order_id):
             ready_to_submit=ready,
             submit_reason=reason,
             can_manage=is_sup,
-            can_join=not service.user_can_access_order(
-                order, current_user.code, is_sup
-            ),
+            can_submit=is_sup or order.assigned_to == current_user.code,
             store=service.get_store(order.store_code),
             assignable_users=service.get_users_for_assignment(),
         ),
+    )
+
+
+@product_counter_bp.route("/orders/<int:order_id>/print")
+@login_required
+def order_print(order_id):
+    order = service.get_order_or_404(order_id)
+    if not service.user_can_access_order(
+        order, current_user.code, service.is_supervisor(current_user)
+    ):
+        return ("", 404)
+
+    items = (
+        ProductCounterOrderItem.query.filter_by(order_id=order.id)
+        .order_by(ProductCounterOrderItem.product_code)
+        .all()
+    )
+    product_codes = [item.product_code for item in items]
+    products = {
+        product.code: product
+        for product in Product.query.filter(Product.code.in_(product_codes or [""])).all()
+    }
+    return render_template(
+        "product_counter/order_print.html",
+        order=order,
+        period=db.session.get(ProductCounterPeriod, order.period_id),
+        store=service.get_store(order.store_code),
+        assigned_user=db.session.get(User, order.assigned_to),
+        items=items,
+        products=products,
     )
 
 
@@ -577,7 +685,7 @@ def order_join(order_id):
     order = service.get_order_or_404(order_id)
     if order is None:
         flash("Orden no encontrada.", "warning")
-        return redirect(url_for("product_counter.orders"))
+        return redirect(url_for("product_counter.order_history"))
     if service.is_supervisor(current_user):
         flash("El supervisor ya tiene acceso a todas las órdenes.", "info")
         return redirect(url_for("product_counter.order_detail", order_id=order.id))
@@ -600,9 +708,12 @@ def order_count(order_id):
 
     product_code = request.form.get("product_code") or ""
     counted_raw = request.form.get("counted_qty") or ""
+    observation = request.form.get("observation") or ""
 
     try:
-        row = service.save_order_count(order, current_user.code, product_code, counted_raw)
+        row = service.save_order_count(
+            order, current_user.code, product_code, counted_raw, observation
+        )
     except ValueError as exc:
         # Devuelve la fila con el error
         rows = service.get_order_rows(
@@ -615,7 +726,35 @@ def order_count(order_id):
 
     if row is None:
         return ("", 400)
-    return render_template("product_counter/partials/order_count_row.html", row=row)
+    return render_template(
+        "product_counter/partials/order_count_response.html",
+        row=row,
+        order=order,
+        can_manage=service.is_supervisor(current_user),
+        notice="Conteo guardado." if not row.get("error") else None,
+    )
+
+
+@product_counter_bp.route("/orders/<int:order_id>/products/<product_code>")
+@login_required
+def order_product_detail(order_id, product_code):
+    """Devuelve el panel táctil de un producto de una orden (HTMX)."""
+    order = _get_accessible_order_or_404(order_id)
+    if order is None:
+        return ("", 403)
+
+    rows = service.get_order_rows(
+        order, current_user.code, service.is_supervisor(current_user)
+    )
+    row = next((item for item in rows if item["product"].code == product_code), None)
+    if row is None:
+        return ("Producto no encontrado en la orden.", 404)
+    return render_template(
+        "product_counter/partials/order_count_detail.html",
+        row=row,
+        order=order,
+        can_manage=service.is_supervisor(current_user),
+    )
 
 
 @product_counter_bp.route("/orders/<int:order_id>/products", methods=["POST"])
@@ -624,7 +763,7 @@ def order_add_products(order_id):
     order = _get_accessible_order_or_404(order_id)
     if order is None:
         flash("Orden no encontrada o sin acceso.", "warning")
-        return redirect(url_for("product_counter.orders"))
+        return redirect(url_for("product_counter.order_history"))
     if not service.is_supervisor(current_user):
         flash("Solo los supervisores pueden agregar productos.", "warning")
         return redirect(url_for("product_counter.order_detail", order_id=order.id))
@@ -642,13 +781,35 @@ def order_add_products(order_id):
     return redirect(url_for("product_counter.order_detail", order_id=order.id))
 
 
+@product_counter_bp.route(
+    "/orders/<int:order_id>/products/<product_code>/remove", methods=["POST"]
+)
+@login_required
+def order_remove_product(order_id, product_code):
+    order = _get_accessible_order_or_404(order_id)
+    if order is None:
+        return ("", 404)
+    if not service.is_supervisor(current_user):
+        flash("Solo el supervisor puede editar los productos de la orden.", "warning")
+        return redirect(url_for("product_counter.order_detail", order_id=order.id))
+
+    try:
+        removed = service.remove_order_product(order, product_code)
+        flash(f"Se quitó el producto {removed} de la orden.", "success")
+    except ValueError as exc:
+        flash(str(exc), "warning")
+    except Exception:
+        flash("No se pudo quitar el producto de la orden.", "danger")
+    return redirect(url_for("product_counter.order_detail", order_id=order.id))
+
+
 @product_counter_bp.route("/orders/<int:order_id>/collaborators", methods=["POST"])
 @login_required
 def order_add_collaborator(order_id):
     order = _get_accessible_order_or_404(order_id)
     if order is None:
         flash("Orden no encontrada o sin acceso.", "warning")
-        return redirect(url_for("product_counter.orders"))
+        return redirect(url_for("product_counter.order_history"))
     if not service.is_supervisor(current_user):
         flash("Solo los supervisores pueden agregar colaboradores.", "warning")
         return redirect(url_for("product_counter.order_detail", order_id=order.id))
@@ -672,7 +833,16 @@ def order_submit(order_id):
     order = _get_accessible_order_or_404(order_id)
     if order is None:
         flash("Orden no encontrada o sin acceso.", "warning")
-        return redirect(url_for("product_counter.orders"))
+        return redirect(url_for("product_counter.order_history"))
+    if not (
+        service.is_supervisor(current_user)
+        or order.assigned_to == current_user.code
+    ):
+        flash(
+            "Solo el contador asignado o un supervisor puede enviar esta orden.",
+            "warning",
+        )
+        return redirect(url_for("product_counter.order_detail", order_id=order.id))
 
     try:
         report = service.submit_order(order, current_user.code)
@@ -691,7 +861,7 @@ def order_submit(order_id):
         f"Orden {order.code} enviada (reporte {report.code}) a revisión.",
         "success",
     )
-    return redirect(url_for("product_counter.orders"))
+    return redirect(url_for("product_counter.order_history"))
 
 
 # ============================================================================
@@ -738,7 +908,7 @@ def conflict_recount(conflict_id):
         order, current_user.code, service.is_supervisor(current_user)
     ):
         flash("No tienes acceso a esta orden.", "warning")
-        return redirect(url_for("product_counter.orders"))
+        return redirect(url_for("product_counter.order_history"))
 
     if request.method == "POST":
         try:
