@@ -1,299 +1,511 @@
 {% extends "base.html" %}
-{% block title %}{{ "Historial de órdenes" if show_history else "Crear orden" }} - Contador de Productos - Toolbox{% endblock %}
+{% block title %}{{ "Órdenes" if show_history else "Crear orden" }}{% endblock %}
 
 {% block page_header %}
-  {% set breadcrumb_items = [
-    {"label": "Inicio", "url": url_for("main.index")},
-    {"label": "Inventario", "url": url_for("inventory.index")},
-    {"label": "Contador de productos", "url": url_for("product_counter.panel")},
-    {"label": "Historial de órdenes" if show_history else "Crear orden", "url": None}
-  ] %}
+  {% set wizard_top = is_supervisor_page and not show_history %}
   {% include "product_counter/partials/page_header.html" %}
 {% endblock %}
 
 {% block content %}
-<style>
-  .pc-order-main { min-width: 0; width: 100%; }
-  .pc-order-side { width: 100%; }
-  @media (min-width: 768px) {
-    .pc-order-main { width: auto; flex: 1; }
-    .pc-order-side { width: auto; }
-  }
-  .pc-item { min-height: 44px; }
-  @media (min-width: 768px) { .pc-item { min-height: 50px; } }
-  .pc-progress { height: .45rem; }
-</style>
-
-<div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
-  {# ===== Cabecera ===== #}
-  <div class="pc-hero">
-    <div class="pc-hero__main">
-      <span class="pc-hero__icon" aria-hidden="true">
-        <svg fill="currentColor" viewBox="0 0 24 24"><path d="M20 2H4c-1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.69V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.7c.57-.35 1-.97 1-1.69V4c0-1.1-1-2-2-2zm-5 12H9v-2h6v2zm5-7H4V4h16v3z"/></svg>
-      </span>
-      <div class="pc-hero__body">
-        <h1 class="pc-hero__title">{{ "Historial de órdenes" if show_history else "Crear orden de inventario" }}</h1>
-        <p class="pc-hero__subtitle">
-          {% if show_history and is_supervisor_page %}
-            Consulta las órdenes de todos los períodos y revisa su avance.
-          {% elif show_history %}
-            Consulta tus asignaciones y las órdenes disponibles para colaborar.
-          {% else %}
-            Completa los datos y selecciona los productos que recibirá el contador.
-          {% endif %}
-        </p>
-      </div>
+{% if is_supervisor_page and not show_history %}
+{# ===== CREAR ORDEN: 6 MOMENTOS AISLADOS, CERO RUIDO ===== #}
+<div class="m-wrap--wizard" id="new-order">
+  <div class="m-wiz-top">
+    <div class="m-wiz-meta">
+      <span id="wiz-step-label">1 de 6 &middot; Depósito</span>
+      <span class="m-mono" id="wiz-step-pct">17%</span>
     </div>
-    <div class="pc-hero__actions">
-      {% if show_history and is_supervisor_page %}
-        <a href="{{ url_for('product_counter.orders') }}#new-order" class="btn btn-primary btn-sm">+ Nueva orden</a>
-      {% elif not show_history %}
-        <a href="{{ url_for('product_counter.order_history') }}" class="btn btn-outline-secondary btn-sm">Historial de órdenes</a>
-      {% endif %}
+    <div class="m-wiz-track">
+      <div class="m-wiz-track__fill" id="wiz-progress-bar" style="width: 17%"></div>
     </div>
   </div>
 
-  {# ===== Crear orden (solo supervisor) ===== #}
-  {% if is_supervisor_page and not show_history %}
-    <div class="mb-3" id="new-order">
-      <div class="card">
-        <div class="card-header">Nueva orden</div>
-        <div class="card-body">
-          <form method="post" action="{{ url_for('product_counter.order_create') }}" class="pc-order-create-form">
-            <div class="row g-3">
-              <div class="col-12 col-md-6">
-                <label class="form-label small fw-semibold" for="o-name">Nombre</label>
-                <input type="text" class="form-control" id="o-name" name="name" required
-                       placeholder="Ej: Conteo pasillo ferretería">
-              </div>
-              <div class="col-12 col-sm-6 col-md-3">
-                <label class="form-label small fw-semibold" for="o-store">Depósito</label>
-                <select class="form-select" id="o-store" name="store_code" required>
-                  {% for s in stores %}
-                    <option value="{{ s.code }}">{{ s.code }} — {{ s.description }}</option>
-                  {% endfor %}
-                </select>
-              </div>
-              <div class="col-12 col-sm-6 col-md-3">
-                <label class="form-label small fw-semibold" for="o-assigned">Asignar a</label>
-                <select class="form-select" id="o-assigned" name="assigned_to" required>
-                  {% for u in assignable_users %}
-                    <option value="{{ u.code }}">{{ u.code }} — {{ u.description }}</option>
-                  {% endfor %}
-                </select>
-              </div>
-              <div class="col-12 col-md-6">
-                <label class="form-label small fw-semibold" for="o-collab">Colaboradores (opcional)</label>
-                <select class="form-select" id="o-collab" name="collaborators" multiple size="3">
-                  {% for u in assignable_users %}
-                    <option value="{{ u.code }}">{{ u.code }} — {{ u.description }}</option>
-                  {% endfor %}
-                </select>
-                <div class="form-text">Opcional. En móvil, mantén pulsado para elegir varios.</div>
-              </div>
-              <div class="col-12">
-                <label class="form-label small fw-semibold" for="order-product-search">Buscar y seleccionar productos</label>
-                <input class="form-control form-control-sm mb-2" id="order-product-search" type="search"
-                       name="q" autocomplete="off"
-                       placeholder="Buscar por nombre, código o referencia..."
-                       hx-get="{{ url_for('product_counter.order_product_search') }}"
-                       hx-trigger="input changed delay:300ms, search"
-                       hx-include="#order-product-department"
-                       hx-target="#order-product-results" hx-swap="innerHTML">
-                <select class="form-select form-select-sm mb-2" id="order-product-department"
-                        name="department"
-                        hx-get="{{ url_for('product_counter.order_product_search') }}"
-                        hx-trigger="change" hx-include="#order-product-search"
-                        hx-target="#order-product-results" hx-swap="innerHTML">
-                  <option value="">Todos los departamentos</option>
-                  {% for d in departments %}<option value="{{ d.code }}">{{ d.description }}</option>{% endfor %}
-                </select>
-                <div id="order-product-results">
-                  {% include "product_counter/partials/order_product_results.html" %}
-                </div>
-                <input type="hidden" name="products" id="order-product-codes" required>
-                <div class="d-flex justify-content-between small text-body-secondary mt-2 flex-wrap gap-2">
-                  <span><strong id="order-product-count">0</strong> productos seleccionados</span>
-                  <button type="button" class="btn btn-link btn-sm p-0" id="order-product-clear">Limpiar selección</button>
-                </div>
-                <div id="order-product-selected" class="d-flex flex-wrap gap-1 mt-2"></div>
-              </div>
+  <form method="post" action="{{ url_for('product_counter.order_create') }}" id="pc-order-wizard-form">
+    {# MOMENTO 1: Depósito #}
+    <section class="m-wiz-step" data-step="1">
+      <h1 class="m-wiz-title">Escoge el depósito</h1>
+      <p class="m-wiz-sub">Dónde se realizará este conteo.</p>
+      <div class="m-box">
+        {% for s in stores %}
+          <label class="m-option">
+            <input type="radio" name="store_code" value="{{ s.code }}"
+                   data-label="{{ s.code }} — {{ s.description }}"
+                   data-short="{{ s.description }}" class="visually-hidden" required>
+            <div class="min-w-0">
+              <div class="m-row__title">{{ s.description }}</div>
+              <div class="m-row__meta m-mono">{{ s.code }}</div>
             </div>
-            <div class="mt-3 d-flex gap-2">
-              <button type="submit" class="btn btn-primary">Crear orden</button>
+            <span class="m-check-dot" aria-hidden="true">
+              <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            </span>
+          </label>
+        {% endfor %}
+      </div>
+    </section>
+
+    {# MOMENTO 2: Responsable (uno solo) #}
+    <section class="m-wiz-step" data-step="2" hidden>
+      <h1 class="m-wiz-title">Selecciona al responsable</h1>
+      <p class="m-wiz-sub">Persona principal al mando de esta orden.</p>
+      <input type="search" class="m-input mb-3" id="wiz-resp-search" placeholder="Filtrar usuario..." autocomplete="off">
+      <div class="m-box m-scroll" id="wiz-resp-list">
+        {% for u in assignable_users %}
+          <label class="m-option" data-search="{{ (u.code ~ ' ' ~ u.description)|lower }}">
+            <input type="radio" name="assigned_to" value="{{ u.code }}"
+                   data-label="{{ u.description or u.code }} ({{ u.code }})" class="visually-hidden" required>
+            <div class="min-w-0">
+              <div class="m-row__title text-truncate">{{ u.description or u.code }}</div>
+              <div class="m-row__meta m-mono">{{ u.code }}</div>
             </div>
-          </form>
+            <span class="m-check-dot" aria-hidden="true">
+              <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            </span>
+          </label>
+        {% endfor %}
+      </div>
+    </section>
+
+    {# MOMENTO 3: Colaboradores (opcional) #}
+    <section class="m-wiz-step" data-step="3" hidden>
+      <h1 class="m-wiz-title">Colaboradores</h1>
+      <p class="m-wiz-sub">Opcional. Omite este paso si trabajará solo.</p>
+      <input type="search" class="m-input mb-3" id="wiz-collab-search" placeholder="Filtrar acompañante..." autocomplete="off">
+      <div class="m-box m-scroll" id="wiz-collab-list">
+        {% for u in assignable_users %}
+          <label class="m-option" data-user-code="{{ u.code }}"
+                 data-search="{{ (u.code ~ ' ' ~ u.description)|lower }}">
+            <input type="checkbox" name="collaborators" value="{{ u.code }}"
+                   data-label="{{ u.description or u.code }} ({{ u.code }})" class="visually-hidden">
+            <div class="min-w-0">
+              <div class="m-row__title text-truncate">{{ u.description or u.code }}</div>
+              <div class="m-row__meta m-mono">{{ u.code }}</div>
+            </div>
+            <span class="m-check-dot" aria-hidden="true">
+              <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            </span>
+          </label>
+        {% endfor %}
+      </div>
+    </section>
+
+    {# MOMENTO 4: Productos (live search + acumulativo + Seleccionar todo) #}
+    <section class="m-wiz-step" data-step="4" hidden>
+      <h1 class="m-wiz-title">Selecciona los productos</h1>
+      <p class="m-wiz-sub">Puedes cambiar de departamento sin perder lo ya marcado.</p>
+
+      <div class="row g-2 mb-2">
+        <div class="col-12 col-sm-7">
+          <input class="m-input" id="order-product-search" type="search"
+                 autocomplete="off" placeholder="Buscar por nombre, código o referencia...">
+        </div>
+        <div class="col-12 col-sm-5">
+          <select class="m-select" id="order-product-department" aria-label="Departamento">
+            <option value="">Todos los departamentos</option>
+            {% for d in departments %}<option value="{{ d.code }}">{{ d.description }}</option>{% endfor %}
+          </select>
         </div>
       </div>
-    </div>
-  {% endif %}
 
-  {% if show_history %}
-  {# ===== Filtros del historial ===== #}
-  <form method="get" class="row g-2 align-items-end mb-3 pc-orders-filters">
-    <div class="col-12 col-md-4">
-      <label class="form-label small fw-semibold text-uppercase text-body-secondary" for="f-q">Buscar</label>
-      <div class="input-group input-group-sm">
-        <input type="search" class="form-control" id="f-q" name="q"
-               value="{{ search }}" placeholder="Nombre o código de la orden..."
-               autocomplete="off" data-pc-live-search>
-        {% if search %}
-          <a href="{{ url_for('product_counter.order_history', period_id=selected_period_id) }}" class="btn btn-outline-secondary">Limpiar</a>
-        {% endif %}
+      <div class="m-box">
+        <div class="m-box__bar">
+          <button type="button" class="m-btn m-btn--sm" id="order-product-select-all">Seleccionar todo</button>
+          <button type="button" class="m-btn m-btn--text m-btn--sm" data-bs-toggle="offcanvas" data-bs-target="#wiz-selected-drawer">
+            Seleccionados (<span class="m-mono" id="order-product-count">0</span>)
+          </button>
+        </div>
+        <div id="order-product-results">
+          {% include "product_counter/partials/order_product_results.html" %}
+        </div>
+      </div>
+      <input type="hidden" name="products" id="order-product-codes" required>
+    </section>
+
+    {# MOMENTO 5: Nombre del inventario #}
+    <section class="m-wiz-step" data-step="5" hidden>
+      <h1 class="m-wiz-title">Nombre del inventario</h1>
+      <p class="m-wiz-sub">Identificador breve para esta orden.</p>
+      <input type="text" class="m-underline-input" id="o-name" name="name"
+             maxlength="120" required placeholder="Ej. Pasillo 1">
+      <div class="d-flex flex-wrap gap-2 mt-3" id="wiz-name-chips"></div>
+    </section>
+
+    {# MOMENTO 6: Confirmar y generar #}
+    <section class="m-wiz-step" data-step="6" hidden>
+      <h1 class="m-wiz-title">Generar orden</h1>
+      <p class="m-wiz-sub">Revisa los datos antes de emitir.</p>
+      <div class="m-box">
+        <div class="m-row">
+          <div><div class="small m-faint">Depósito</div><div class="m-row__title" id="sum-store">—</div></div>
+          <button type="button" class="m-btn m-btn--text m-btn--sm" data-wiz-goto="1">Cambiar</button>
+        </div>
+        <div class="m-row">
+          <div><div class="small m-faint">Responsable</div><div class="m-row__title" id="sum-resp">—</div></div>
+          <button type="button" class="m-btn m-btn--text m-btn--sm" data-wiz-goto="2">Cambiar</button>
+        </div>
+        <div class="m-row">
+          <div><div class="small m-faint">Colaboradores</div><div class="m-row__title" id="sum-collab">Sin colaboradores</div></div>
+          <button type="button" class="m-btn m-btn--text m-btn--sm" data-wiz-goto="3">Cambiar</button>
+        </div>
+        <div class="m-row">
+          <div><div class="small m-faint">Productos</div><div class="m-row__title m-mono" id="sum-products">0</div></div>
+          <button type="button" class="m-btn m-btn--text m-btn--sm" data-wiz-goto="4">Cambiar</button>
+        </div>
+        <div class="m-row">
+          <div><div class="small m-faint">Nombre</div><div class="m-row__title" id="sum-name">—</div></div>
+          <button type="button" class="m-btn m-btn--text m-btn--sm" data-wiz-goto="5">Cambiar</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="m-wiz-foot">
+      <button type="button" class="m-btn m-btn--text" id="wiz-prev" hidden>&larr; Atrás</button>
+      <div class="ms-auto d-flex gap-2">
+        <button type="button" class="m-btn m-btn--primary" id="wiz-next" disabled>Siguiente</button>
+        <button type="submit" class="m-btn m-btn--primary" id="wiz-submit" hidden>Generar orden</button>
       </div>
     </div>
-    <div class="col-12 col-md-3">
-      <label class="form-label small fw-semibold text-uppercase text-body-secondary" for="f-period">Período</label>
-      <select class="form-select form-select-sm" id="f-period" name="period_id" onchange="this.form.submit()">
+  </form>
+</div>
+
+{# Drawer lateral limpio para revisar o quitar productos acumulados #}
+<div class="offcanvas offcanvas-end" tabindex="-1" id="wiz-selected-drawer" aria-labelledby="wiz-drawer-title">
+  <div class="offcanvas-header border-bottom">
+    <h2 class="offcanvas-title fs-6" id="wiz-drawer-title">Seleccionados</h2>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
+  </div>
+  <div class="offcanvas-body p-0">
+    <div class="m-box__bar">
+      <span class="m-mono" id="order-product-count-drawer">0 ítems</span>
+      <button type="button" class="m-btn m-btn--danger m-btn--sm" id="order-product-clear">Vaciar</button>
+    </div>
+    <ul class="m-list" id="order-product-tray"></ul>
+  </div>
+</div>
+
+{% else %}
+{# ===== SEGUIR ÓRDENES ===== #}
+<div class="m-wrap">
+  <header class="m-head">
+    <div>
+      <h1 class="m-title">{{ "Seguir órdenes" if is_supervisor_page else "Mis órdenes" }}</h1>
+      <p class="m-sub">{{ orders_list|length }} orden(es) &middot; {{ selected_period_name if selected_period_name else "Todos los períodos" }}</p>
+    </div>
+    {% if is_supervisor_page %}
+      <a href="{{ url_for('product_counter.orders') }}" class="m-btn m-btn--primary">+ Nueva orden</a>
+    {% endif %}
+  </header>
+
+  <div class="m-filters">
+    <a class="m-filter {% if not status_filter %}is-active{% endif %}"
+       href="{{ url_for('product_counter.order_history', q=search, period_id=selected_period_id) }}">Todas</a>
+    {% for code, label in order_statuses.items() %}
+      <a class="m-filter {% if status_filter == code %}is-active{% endif %}"
+         href="{{ url_for('product_counter.order_history', status=code, q=search, period_id=selected_period_id) }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+
+  <form method="get" class="row g-2 mb-3">
+    {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+    <div class="col-12 col-md-8">
+      <input type="search" class="m-input" name="q" value="{{ search }}"
+             placeholder="Buscar orden por nombre o código..." autocomplete="off" data-pc-live-search>
+    </div>
+    <div class="col-12 col-md-4">
+      <select class="m-select" name="period_id" aria-label="Período" onchange="this.form.submit()">
         <option value="">Todos los períodos</option>
         {% for p in periods %}
           <option value="{{ p.id }}" {% if selected_period_id == p.id %}selected{% endif %}>{{ p.name }}</option>
         {% endfor %}
       </select>
     </div>
-    <div class="col-12 {{ 'col-md-4' if is_supervisor_page else 'col-md-4' }}">
-      <label class="form-label small fw-semibold text-uppercase text-body-secondary d-block mb-1">Estado</label>
-      <div class="btn-group btn-group-sm w-100 flex-wrap" role="group" aria-label="Estado de la orden">
-        <a class="btn {% if not status_filter %}btn-primary{% else %}btn-outline-secondary{% endif %}"
-            href="{{ url_for('product_counter.order_history', q=search, period_id=selected_period_id) }}">Todas</a>
-        {% for code, label in order_statuses.items() %}
-          <a class="btn {% if status_filter == code %}btn-primary{% else %}btn-outline-secondary{% endif %}"
-            href="{{ url_for('product_counter.order_history', status=code, q=search, period_id=selected_period_id) }}">{{ label }}</a>
-        {% endfor %}
-      </div>
-    </div>
-    {% if status_filter or search %}
-      <div class="col-12 d-flex align-items-center">
-        <a href="{{ url_for('product_counter.order_history') }}" class="btn btn-link btn-sm px-0">Limpiar filtros</a>
-      </div>
-    {% endif %}
   </form>
 
-  {# ===== Lista compacta (mismo diseño que inventario libre) ===== #}
-  <div class="pc-section-label">Órdenes</div>
-  <div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center small flex-wrap gap-2">
-      <span>
-        {{ orders_list|length }} orden(es) &middot; toca una para abrirla
-      </span>
-      {% if is_supervisor_page %}
-        <span>{{ "Período: " ~ selected_period_name if selected_period_name else "Todos los períodos" }}</span>
-      {% endif %}
-    </div>
-    <ul class="list-group list-group-flush">
+  <div class="m-box">
+    <div class="m-list">
       {% for entry in orders_list %}
         {% set o = entry.order %}
-        <li class="list-group-item border-0 border-bottom px-0 py-0">
-          <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center gap-2 px-3 py-2 pc-item pc-order-row">
-            <a class="pc-order-main text-decoration-none text-body d-flex flex-column"
-               href="{{ url_for('product_counter.order_detail', order_id=o.id) }}">
-              <span class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="pc-item-name text-truncate">{{ o.name }}</span>
-                <span class="pc-code">{{ o.code }}</span>
-                {% if o.status == "PENDING" %}
-                  <span class="pc-pill pc-pill--steel">Pendiente</span>
-                {% elif o.status == "IN_PROGRESS" %}
-                  <span class="pc-pill pc-pill--info">En curso</span>
-                {% elif o.status == "SUBMITTED" %}
-                  <span class="pc-pill pc-pill--signal">Por revisar</span>
-                {% elif o.status == "COMPLETED" %}
-                  <span class="pc-pill pc-pill--ok">Completada</span>
-                {% endif %}
-                {% if entry.open_conflicts %}
-                  <span class="pc-pill pc-pill--warn">{{ entry.open_conflicts }} conflicto(s)</span>
-                {% endif %}
-              </span>
-              <span class="small text-truncate" style="color: var(--pc-muted);">
-                {% for s in stores %}{% if s.code == o.store_code %}{{ s.description }}{% endif %}{% endfor %}
-                &middot; Asignada a {{ o.assigned_to }}
-                &middot; Período {{ entry.period_name }}
-                &middot; Creada {{ o.created_at.strftime("%d/%m/%Y") }}
-              </span>
-            </a>
-            <div class="d-flex align-items-center gap-2 flex-shrink-0 text-nowrap pc-order-side">
-              <div class="flex-grow-1" style="min-width: 90px;">
-                <div class="d-flex justify-content-between small mb-1" style="color: var(--pc-muted);">
-                  <span>{{ entry.counted_items }}/{{ entry.total_items }}</span>
-                  <span>{{ (entry.counted_items * 100 // entry.total_items) if entry.total_items else 0 }}%</span>
-                </div>
-                <div class="progress pc-progress">
-                  <div class="progress-bar {% if entry.counted_items == entry.total_items and entry.total_items %}pc-bar-ok{% endif %}"
-                       style="width: {{ (entry.counted_items * 100 // entry.total_items) if entry.total_items else 0 }}%"></div>
-                </div>
-              </div>
+        {% set pct = (entry.counted_items * 100 // entry.total_items) if entry.total_items else 0 %}
+        <a class="m-row m-row--click" href="{{ url_for('product_counter.order_detail', order_id=o.id) }}">
+          <div class="m-row__main">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <span class="m-row__title text-truncate">{{ o.name }}</span>
+              <span class="m-mono m-faint small">{{ o.code }}</span>
+              {% if o.status == "PENDING" %}
+                <span class="m-status">Pendiente</span>
+              {% elif o.status == "IN_PROGRESS" %}
+                <span class="m-status m-status--info">En curso</span>
+              {% elif o.status == "SUBMITTED" %}
+                <span class="m-status m-status--warn">Por revisar</span>
+              {% elif o.status == "COMPLETED" %}
+                <span class="m-status m-status--ok">Completada</span>
+              {% endif %}
+              {% if entry.open_conflicts %}
+                <span class="m-status m-status--danger">{{ entry.open_conflicts }} conflicto</span>
+              {% endif %}
+            </div>
+            <div class="m-row__meta">
+              <span>{% for s in stores %}{% if s.code == o.store_code %}{{ s.description }}{% endif %}{% endfor %}</span>
+              <span>&middot; {{ o.assigned_to }}</span>
+              <span>&middot; {{ entry.period_name }}</span>
             </div>
           </div>
-        </li>
+          <div style="min-width: 92px; flex-shrink: 0;">
+            <div class="d-flex justify-content-between small m-mono m-faint mb-1">
+              <span>{{ entry.counted_items }}/{{ entry.total_items }}</span>
+              <span>{{ pct }}%</span>
+            </div>
+            <div class="m-progress"><div class="m-progress__bar" style="width: {{ pct }}%"></div></div>
+          </div>
+        </a>
       {% else %}
-        <li class="list-group-item border-0 text-center py-5">
-          <h5 class="fw-semibold">Sin órdenes</h5>
-          <p class="mb-0" style="color: var(--pc-muted);">
-            {% if is_supervisor_page %}
-              Crea la primera orden con el botón "+ Nueva orden".
-            {% else %}
-              No tienes órdenes asignadas ni colaboraciones.
-            {% endif %}
-          </p>
-        </li>
+        <div class="m-empty">Sin órdenes.</div>
       {% endfor %}
-    </ul>
+    </div>
   </div>
-  {% endif %}
 </div>
+{% endif %}
 
 <script>
 (() => {
+  const form = document.getElementById("pc-order-wizard-form");
+  if (!form) return;
+
+  const SEARCH_URL = {{ url_for('product_counter.order_product_search')|tojson }};
+  const SEARCH_ALL_URL = {{ url_for('product_counter.order_product_search_all')|tojson }};
+  const TITLES = { 1: "Depósito", 2: "Responsable", 3: "Colaboradores", 4: "Productos", 5: "Nombre", 6: "Confirmar" };
+
+  let currentStep = 1;
   const selected = new Map();
-  const list = document.getElementById("order-product-selected");
-  const codes = document.getElementById("order-product-codes");
-  const count = document.getElementById("order-product-count");
+  let searchTimer = null;
+  let searchAbort = null;
+
+  const steps = [...form.querySelectorAll(".m-wiz-step")];
+  const prevBtn = document.getElementById("wiz-prev");
+  const nextBtn = document.getElementById("wiz-next");
+  const submitBtn = document.getElementById("wiz-submit");
+  const stepLabel = document.getElementById("wiz-step-label");
+  const stepPct = document.getElementById("wiz-step-pct");
+  const progressBar = document.getElementById("wiz-progress-bar");
+
   const results = document.getElementById("order-product-results");
-  if (!list || !codes || !results) return;
+  const codesInput = document.getElementById("order-product-codes");
+  const countEl = document.getElementById("order-product-count");
+  const countDrawer = document.getElementById("order-product-count-drawer");
+  const trayEl = document.getElementById("order-product-tray");
   const searchInput = document.getElementById("order-product-search");
-  searchInput?.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") event.preventDefault();
+  const deptSelect = document.getElementById("order-product-department");
+  const selectAllBtn = document.getElementById("order-product-select-all");
+  const nameInput = document.getElementById("o-name");
+  const nameChips = document.getElementById("wiz-name-chips");
+
+  const getChecked = (name) => form.querySelector(`input[name="${name}"]:checked`);
+  const getCheckedAll = (name) => [...form.querySelectorAll(`input[name="${name}"]:checked`)];
+
+  // Nunca enviar la orden accidentalmente al presionar Enter en buscadores o pasos previos
+  form.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") {
+      e.preventDefault();
+      if (currentStep === 5 && canAdvance(5)) goTo(6);
+    }
   });
 
-  const render = () => {
-    codes.value = [...selected.keys()].join("\n");
-    count.textContent = selected.size;
-    list.innerHTML = "";
-    for (const [code, name] of selected) {
-      const chip = document.createElement("span");
-      chip.className = "pc-pill pc-pill--info";
-      chip.textContent = `${name} · ${code}`;
-      list.appendChild(chip);
-    }
-    results.querySelectorAll(".order-product-option").forEach((input) => {
-      input.checked = selected.has(input.value);
+  const syncCheckboxes = () => {
+    results.querySelectorAll(".order-product-option").forEach((cb) => {
+      cb.checked = selected.has(cb.value);
     });
   };
 
-  document.addEventListener("change", (event) => {
-    const input = event.target.closest(".order-product-option");
-    if (!input) return;
-    if (input.checked) selected.set(input.value, input.dataset.name || input.value);
-    else selected.delete(input.value);
-    render();
-  });
-  document.body.addEventListener("htmx:afterSwap", (event) => {
-    if (event.detail.target === results) render();
-  });
-  document.getElementById("order-product-clear")?.addEventListener("click", () => {
-    selected.clear();
-    render();
-  });
-  document.querySelector("#new-order form")?.addEventListener("submit", (event) => {
-    if (!selected.size) {
-      event.preventDefault();
-      alert("Selecciona al menos un producto para la orden.");
+  // Live search instantáneo
+  const fetchProducts = async () => {
+    if (searchAbort) searchAbort.abort();
+    searchAbort = new AbortController();
+    try {
+      const params = new URLSearchParams({
+        q: (searchInput?.value || "").trim(),
+        department: deptSelect?.value || "",
+      });
+      const resp = await fetch(`${SEARCH_URL}?${params}`, { signal: searchAbort.signal });
+      if (resp.ok) {
+        results.innerHTML = await resp.text();
+        syncCheckboxes();
+      }
+    } catch (err) {
+      if (err.name !== "AbortError") console.error(err);
+    }
+  };
+
+  searchInput?.addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(fetchProducts, 200); });
+  searchInput?.addEventListener("search", fetchProducts);
+  deptSelect?.addEventListener("change", fetchProducts);
+
+  const renderCart = () => {
+    codesInput.value = [...selected.keys()].join("\n");
+    if (countEl) countEl.textContent = String(selected.size);
+    if (countDrawer) countDrawer.textContent = `${selected.size} ítem(s)`;
+
+    if (trayEl) {
+      trayEl.replaceChildren();
+      if (!selected.size) {
+        const li = document.createElement("li");
+        li.className = "m-empty";
+        li.textContent = "Sin productos seleccionados.";
+        trayEl.appendChild(li);
+      } else {
+        for (const [code, name] of selected) {
+          const li = document.createElement("li");
+          li.className = "m-row py-2";
+          const info = document.createElement("div");
+          info.className = "m-row__main";
+          const t = document.createElement("div");
+          t.className = "m-row__title text-truncate";
+          t.textContent = name;
+          const c = document.createElement("div");
+          c.className = "m-row__meta m-mono";
+          c.textContent = code;
+          info.append(t, c);
+
+          const rm = document.createElement("button");
+          rm.type = "button";
+          rm.className = "m-btn m-btn--text m-btn--sm";
+          rm.textContent = "×";
+          rm.setAttribute("aria-label", `Quitar ${code}`);
+          rm.addEventListener("click", () => { selected.delete(code); renderCart(); });
+          li.append(info, rm);
+          trayEl.appendChild(li);
+        }
+      }
+    }
+    syncCheckboxes();
+    updateNav();
+  };
+
+  const syncCollaborators = () => {
+    const respCode = getChecked("assigned_to")?.value || "";
+    document.querySelectorAll("#wiz-collab-list .m-option").forEach((row) => {
+      const isResp = row.dataset.userCode === respCode;
+      row.hidden = isResp;
+      if (isResp) { const cb = row.querySelector("input"); if (cb) cb.checked = false; }
+    });
+  };
+
+  const renderSuggestions = () => {
+    if (!nameChips) return;
+    const storeShort = getChecked("store_code")?.dataset.short || "";
+    const deptText = deptSelect?.selectedOptions?.[0]?.value ? deptSelect.selectedOptions[0].textContent.trim() : "";
+    const items = [deptText ? `Conteo ${deptText}` : null, storeShort ? `Inventario ${storeShort}` : null, "Pasillo 1"].filter(Boolean);
+    nameChips.replaceChildren();
+    items.forEach((txt) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "m-btn m-btn--sm";
+      b.textContent = txt;
+      b.addEventListener("click", () => { nameInput.value = txt; updateNav(); nameInput.focus(); });
+      nameChips.appendChild(b);
+    });
+  };
+
+  const canAdvance = (s) => {
+    if (s === 1) return Boolean(getChecked("store_code"));
+    if (s === 2) return Boolean(getChecked("assigned_to"));
+    if (s === 3) return true;
+    if (s === 4) return selected.size > 0;
+    if (s === 5) return nameInput.value.trim().length > 0;
+    return true;
+  };
+
+  const updateSummary = () => {
+    const store = getChecked("store_code");
+    const resp = getChecked("assigned_to");
+    const collabs = getCheckedAll("collaborators");
+    document.getElementById("sum-store").textContent = store?.dataset.label || "—";
+    document.getElementById("sum-resp").textContent = resp?.dataset.label || "—";
+    document.getElementById("sum-collab").textContent = collabs.length ? collabs.map((c) => c.dataset.label).join(", ") : "Sin colaboradores";
+    document.getElementById("sum-products").textContent = `${selected.size} producto(s)`;
+    document.getElementById("sum-name").textContent = nameInput.value.trim() || "—";
+  };
+
+  const updateNav = () => {
+    prevBtn.hidden = currentStep === 1;
+    nextBtn.hidden = currentStep === 6;
+    submitBtn.hidden = currentStep !== 6;
+    nextBtn.disabled = !canAdvance(currentStep);
+
+    if (currentStep === 3) {
+      const n = getCheckedAll("collaborators").length;
+      nextBtn.textContent = n ? `Continuar (${n})` : "Omitir";
+    } else if (currentStep === 4 && selected.size) {
+      nextBtn.textContent = `Continuar (${selected.size})`;
+    } else {
+      nextBtn.textContent = "Siguiente";
+    }
+  };
+
+  const goTo = (s) => {
+    currentStep = Math.min(Math.max(s, 1), 6);
+    steps.forEach((sec) => { sec.hidden = Number(sec.dataset.step) !== currentStep; });
+    const pct = Math.round((currentStep / 6) * 100);
+    stepLabel.textContent = `${currentStep} de 6 · ${TITLES[currentStep]}`;
+    stepPct.textContent = `${pct}%`;
+    progressBar.style.width = `${pct}%`;
+    if (currentStep === 3) syncCollaborators();
+    if (currentStep === 5) { renderSuggestions(); nameInput.focus(); }
+    if (currentStep === 6) updateSummary();
+    updateNav();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const wireFilter = (inId, listId) => {
+    const inp = document.getElementById(inId);
+    const list = document.getElementById(listId);
+    inp?.addEventListener("input", () => {
+      const q = inp.value.trim().toLowerCase();
+      list.querySelectorAll(".m-option").forEach((r) => {
+        r.style.display = (!q || (r.dataset.search || "").includes(q)) ? "" : "none";
+      });
+    });
+  };
+  wireFilter("wiz-resp-search", "wiz-resp-list");
+  wireFilter("wiz-collab-search", "wiz-collab-list");
+
+  form.addEventListener("change", (e) => {
+    if (e.target.matches('input[name="store_code"], input[name="assigned_to"], input[name="collaborators"]')) {
+      updateNav();
+      return;
+    }
+    if (e.target.matches(".order-product-option")) {
+      if (e.target.checked) selected.set(e.target.value, e.target.dataset.name || e.target.value);
+      else selected.delete(e.target.value);
+      renderCart();
     }
   });
 
+  nameInput?.addEventListener("input", updateNav);
+
+  selectAllBtn?.addEventListener("click", async () => {
+    selectAllBtn.disabled = true;
+    const orig = selectAllBtn.textContent;
+    selectAllBtn.textContent = "Seleccionando...";
+    try {
+      const params = new URLSearchParams({ q: (searchInput?.value || "").trim(), department: deptSelect?.value || "" });
+      const resp = await fetch(`${SEARCH_ALL_URL}?${params}`);
+      if (resp.ok) {
+        const data = await resp.json();
+        (data.items || []).forEach((it) => selected.set(it.code, it.name));
+        renderCart();
+      }
+    } finally { selectAllBtn.disabled = false; selectAllBtn.textContent = orig; }
+  });
+
+  document.getElementById("order-product-clear")?.addEventListener("click", () => { selected.clear(); renderCart(); });
+  prevBtn.addEventListener("click", () => goTo(currentStep - 1));
+  nextBtn.addEventListener("click", () => { if (canAdvance(currentStep)) goTo(currentStep + 1); });
+  form.querySelectorAll("[data-wiz-goto]").forEach((b) => b.addEventListener("click", () => goTo(Number(b.dataset.wizGoto))));
+  form.addEventListener("submit", (e) => { if (currentStep !== 6 || !selected.size) e.preventDefault(); });
+
+  renderCart();
+  goTo(1);
 })();
 </script>
 {% endblock %}
 
-{% block page_footer %}
-  {% include "product_counter/partials/page_footer.html" %}
-{% endblock %}
+{% block page_footer %}{% include "product_counter/partials/page_footer.html" %}{% endblock %}

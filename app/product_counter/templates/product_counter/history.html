@@ -1,103 +1,79 @@
 {% extends "base.html" %}
-{% block title %}Historial de conteos - Contador de Productos - Toolbox{% endblock %}
+{% block title %}Archivo de reportes{% endblock %}
 
 {% block page_header %}
-  {% set breadcrumb_items = [
-    {"label": "Inicio", "url": url_for("main.index")},
-    {"label": "Inventario", "url": url_for("inventory.index")},
-    {"label": "Contador de productos", "url": url_for("product_counter.panel")},
-    {"label": "Historial", "url": None}
-  ] %}
   {% include "product_counter/partials/page_header.html" %}
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
-  {# ===== Cabecera ===== #}
-  <div class="pc-hero">
-    <div class="pc-hero__main">
-      <span class="pc-hero__icon" aria-hidden="true">
-        <svg fill="currentColor" viewBox="0 0 24 24"><path d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>
-      </span>
-      <div class="pc-hero__body">
-        <h1 class="pc-hero__title">Historial de conteos</h1>
-        <p class="pc-hero__subtitle">
-          {% if is_supervisor_page %}Consulta los reportes del equipo.{% else %}Consulta tus reportes y conteos enviados.{% endif %}
-        </p>
-      </div>
+<div class="m-wrap">
+  <header class="m-head">
+    <div>
+      <h1 class="m-title">Historial y estado</h1>
+      <p class="m-sub">Archivo de reportes emitidos</p>
     </div>
-    <div class="pc-hero__actions">
-      <a href="{{ url_for('product_counter.reports') }}" class="btn btn-outline-primary btn-sm">Ver reportes</a>
-    </div>
-  </div>
+  </header>
 
-  <form method="get" class="row g-2 align-items-end mb-3">
-    <div class="col-12 col-sm-6 col-lg-3">
-      <label class="form-label small fw-semibold" for="h-period">Período</label>
-      <select class="form-select form-select-sm" id="h-period" name="period" onchange="this.form.submit()">
-        <option value="0">Todos</option>
+  <nav class="m-tabs" role="tablist">
+    <a href="{{ url_for('product_counter.due', status='due') }}" class="m-tab">Por contar</a>
+    <a href="{{ url_for('product_counter.history') }}" class="m-tab">Conteos</a>
+    <a href="{{ url_for('product_counter.history_reports') }}" class="m-tab is-active">Reportes</a>
+  </nav>
+
+  <form method="get" class="row g-2 mb-3">
+    <div class="col-12 col-sm-4">
+      <select class="m-select" name="period" onchange="this.form.submit()">
+        <option value="0">Todos los períodos</option>
         {% for p in periods %}<option value="{{ p.id }}" {% if selected_period == p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
       </select>
     </div>
-    <div class="col-6 col-lg-3">
-      <label class="form-label small fw-semibold" for="h-store">Depósito</label>
-      <select class="form-select form-select-sm" id="h-store" name="store" onchange="this.form.submit()">
-        <option value="">Todos</option>
-        {% for s in stores %}<option value="{{ s.code }}" {% if selected_store == s.code %}selected{% endif %}>{{ s.code }} — {{ s.description }}</option>{% endfor %}
+    <div class="col-6 col-sm-4">
+      <select class="m-select" name="store" onchange="this.form.submit()">
+        <option value="">Todos los depósitos</option>
+        {% for s in stores %}<option value="{{ s.code }}" {% if selected_store == s.code %}selected{% endif %}>{{ s.description }}</option>{% endfor %}
       </select>
     </div>
-    <div class="col-6 col-lg-3">
-      <label class="form-label small fw-semibold" for="h-status">Estado</label>
-      <select class="form-select form-select-sm" id="h-status" name="status" onchange="this.form.submit()">
-        <option value="">Todos</option>
+    <div class="col-6 col-sm-4">
+      <select class="m-select" name="status" onchange="this.form.submit()">
+        <option value="">Todos los estados</option>
         {% for code, label in report_statuses.items() %}<option value="{{ code }}" {% if status_filter == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
     </div>
-    <div class="col-12 col-lg-3 d-flex align-items-center">
-      <a href="{{ url_for('product_counter.history') }}" class="btn btn-link btn-sm px-0">Limpiar filtros</a>
-    </div>
   </form>
 
-  <div class="row g-3">
-    {% for entry in entries %}
-      {% set r = entry.report %}
-      <div class="col-12 col-md-6 col-xl-4">
-        <div class="pc-step-card">
-          <div class="pc-step-card__top">
-            <span class="pc-code">{{ r.code }}</span>
-            <span class="pc-pill {% if r.status == 'APPROVED' %}pc-pill--ok{% elif r.status == 'PENDING_REVIEW' %}pc-pill--warn{% elif r.status == 'RETURNED' %}pc-pill--danger{% elif r.status == 'DRAFT' %}pc-pill--steel{% else %}pc-pill--info{% endif %}">{{ report_statuses.get(r.status, r.status) }}</span>
-          </div>
-          <h2 class="pc-step-card__title">{% if r.kind == "ORDER" and entry.order %}{{ entry.order.name }}{% else %}Inventario libre{% endif %}</h2>
-          <p class="pc-step-card__text">
-            {{ entry.period.name if entry.period else "Período —" }} &middot; Depósito {{ r.store_code or "—" }}
-            {% if is_supervisor_page %}<br>{{ entry.creator.description if entry.creator else r.created_by }}{% endif %}
-            <br>{{ r.created_at.strftime("%d/%m/%Y %H:%M") if r.created_at else "—" }}
-          </p>
-          <div class="d-flex justify-content-between align-items-center mt-auto gap-2">
-            <span class="small" style="color: var(--pc-muted);">{{ entry.total_counted }} productos</span>
-            <div class="d-flex gap-2">
-              <a href="{{ url_for('product_counter.report_detail', report_id=r.id) }}" class="btn btn-outline-primary btn-sm">Detalle</a>
-              <a href="{{ url_for('product_counter.report_pdf', report_id=r.id) }}" class="btn btn-outline-secondary btn-sm" target="_blank" rel="noopener">PDF</a>
+  <div class="m-box">
+    <ul class="m-list">
+      {% for entry in entries %}
+        {% set r = entry.report %}
+        <li class="m-row">
+          <a href="{{ url_for('product_counter.report_detail', report_id=r.id) }}" class="m-row__main text-decoration-none">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <span class="m-row__title text-truncate">{% if r.kind == "ORDER" and entry.order %}{{ entry.order.name }}{% else %}Conteo libre{% endif %}</span>
+              <span class="m-mono m-faint small">{{ r.code }}</span>
+              <span class="m-status {% if r.status == 'APPROVED' %}m-status--ok{% elif r.status == 'PENDING_REVIEW' %}m-status--warn{% elif r.status == 'RETURNED' %}m-status--danger{% endif %}">{{ report_statuses.get(r.status, r.status) }}</span>
             </div>
-          </div>
+            <div class="m-row__meta">
+              <span>{{ entry.period.name if entry.period else "—" }}</span>
+              <span>&middot; Depósito {{ r.store_code or "—" }}</span>
+              <span>&middot; {{ entry.total_counted }} ítems</span>
+            </div>
+          </a>
+          <a href="{{ url_for('product_counter.report_pdf', report_id=r.id) }}" class="m-btn m-btn--sm" target="_blank" rel="noopener">PDF</a>
+        </li>
+      {% else %}
+        <li class="m-empty">Sin reportes.</li>
+      {% endfor %}
+    </ul>
+    {% if pagination.pages > 1 %}
+      <div class="m-box__foot">
+        <span class="m-mono">{{ pagination.page }} / {{ pagination.pages }}</span>
+        <div class="d-flex gap-2">
+          {% if pagination.has_prev %}<a class="m-btn m-btn--sm" href="{{ url_for('product_counter.history_reports', page=pagination.prev_num, period=selected_period, store=selected_store, status=status_filter) }}">Anterior</a>{% endif %}
+          {% if pagination.has_next %}<a class="m-btn m-btn--sm" href="{{ url_for('product_counter.history_reports', page=pagination.next_num, period=selected_period, store=selected_store, status=status_filter) }}">Siguiente</a>{% endif %}
         </div>
       </div>
-    {% else %}
-      <div class="col-12"><div class="card"><div class="card-body text-center py-5">
-        <h2 class="h5 fw-semibold">Sin resultados</h2><p class="mb-0" style="color: var(--pc-muted);">No hay reportes que coincidan con los filtros.</p>
-      </div></div></div>
-    {% endfor %}
+    {% endif %}
   </div>
-
-  {% if pagination.pages > 1 %}
-    <nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Paginación del historial">
-      <span class="small" style="color: var(--pc-muted);">Página {{ pagination.page }} de {{ pagination.pages }} · {{ pagination.total }} reportes</span>
-      <div class="btn-group btn-group-sm">
-        {% if pagination.has_prev %}<a class="btn btn-outline-secondary" href="{{ url_for('product_counter.history', page=pagination.prev_num, period=selected_period, store=selected_store, status=status_filter) }}">Anterior</a>{% endif %}
-        {% if pagination.has_next %}<a class="btn btn-outline-secondary" href="{{ url_for('product_counter.history', page=pagination.next_num, period=selected_period, store=selected_store, status=status_filter) }}">Siguiente</a>{% endif %}
-      </div>
-    </nav>
-  {% endif %}
 </div>
 {% endblock %}
 

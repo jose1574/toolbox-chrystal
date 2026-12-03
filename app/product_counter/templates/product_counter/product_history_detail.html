@@ -1,47 +1,45 @@
 {% extends "base.html" %}
-{% block title %}Historial de {{ product.code }} - Contador de Productos{% endblock %}
+{% block title %}{{ product.code }} — Historial{% endblock %}
+
 {% block page_header %}
-  {% set breadcrumb_items = [
-    {"label": "Inicio", "url": url_for("main.index")},
-    {"label": "Inventario", "url": url_for("inventory.index")},
-    {"label": "Contador de productos", "url": url_for("product_counter.panel")},
-    {"label": "Historial", "url": url_for("product_counter.history")},
-    {"label": product.code, "url": None}
-  ] %}
   {% include "product_counter/partials/page_header.html" %}
 {% endblock %}
+
 {% block content %}
-<div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
-  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+<div class="m-wrap">
+  <header class="m-head">
     <div>
-      <h1 class="h3 fw-semibold">{{ product.description }}</h1>
-      <p class="text-body-secondary mb-0">Código {{ product.code }} · Unidad {{ unit }} · {{ store.description if store else "Depósito —" }} · {{ period.name }}</p>
+      <h1 class="m-title">{{ product.description }}</h1>
+      <p class="m-sub"><span class="m-mono">{{ product.code }}</span> &middot; {{ unit }} &middot; {{ period.name }} &middot; {{ store.description if store else "—" }}</p>
     </div>
-    <a href="{{ url_for('product_counter.history', period=period.id, store=store.code if store else '', user=user_filter) }}" class="btn btn-outline-secondary btn-sm">Volver al historial</a>
-  </div>
-  <div class="card border-secondary-subtle bg-body shadow-sm">
-    <div class="list-group list-group-flush">
+  </header>
+
+  <div class="m-box">
+    <ul class="m-list">
       {% for entry in entries %}
         {% set c = entry.count %}
-        <div class="list-group-item bg-body d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div>
-            <div class="fw-semibold">{{ entry.user.description if entry.user else c.user_code }}</div>
-            <div class="small text-body-secondary">{{ c.count_date.strftime("%d/%m/%Y %H:%M") }} · Sistema {{ "%.2f"|format(c.system_qty) }} {{ unit }}</div>
-          </div>
-          <div class="text-end">
-            <div class="fw-semibold">{{ "%.2f"|format(c.counted_qty) }} {{ unit }}</div>
-            <div class="small {% if c.difference > 0 %}text-success{% elif c.difference < 0 %}text-danger{% else %}text-body-secondary{% endif %}">
-              Diferencia {{ "%+.2f"|format(c.difference) }}
-              {% if c.operation_type == "LOAD" %}· LOAD{% elif c.operation_type == "DOWNLOAD" %}· DOWNLOAD{% else %}· Sin ajuste{% endif %}
-              {% if c.status == "RESOLVED" %}· Reconteo oficial{% elif c.status == "SUPERSEDED" %}· Sustituido{% endif %}
+        <li class="m-row">
+          <div class="m-row__main">
+            <div class="m-row__title">{{ entry.user.description if entry.user else c.user_code }}</div>
+            <div class="m-row__meta">
+              <span class="m-mono">{{ c.count_date.strftime("%d/%m/%Y %H:%M") }}</span>
+              <span>&middot; Sistema {{ "%.2f"|format(c.system_qty) }}</span>
+              {% if c.status == "RESOLVED" %}<span>&middot; Oficial</span>{% elif c.status == "SUPERSEDED" %}<span>&middot; Sustituido</span>{% endif %}
             </div>
           </div>
-        </div>
+          <div class="text-end">
+            <div class="m-mono fw-semibold">{{ "%.2f"|format(c.counted_qty) }}</div>
+            <div class="m-mono small {% if c.difference > 0 %}m-ok{% elif c.difference < 0 %}m-danger{% else %}m-faint{% endif %}">
+              {{ "%+.2f"|format(c.difference) }}
+            </div>
+          </div>
+        </li>
       {% else %}
-        <div class="text-center text-body-secondary py-5">No hay conteos para este producto, período y depósito.</div>
+        <li class="m-empty">Sin conteos registrados.</li>
       {% endfor %}
-    </div>
+    </ul>
   </div>
 </div>
 {% endblock %}
+
 {% block page_footer %}{% include "product_counter/partials/page_footer.html" %}{% endblock %}

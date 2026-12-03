@@ -187,24 +187,16 @@ def due():
 @product_counter_bp.route("/due/count/<product_code>")
 @login_required
 def due_count(product_code):
-    """Abre el conteo del producto seleccionado desde la lista por contar."""
+    """Siempre pide el depósito antes de abrir el conteo del producto."""
     product = Product.query.filter_by(code=product_code).first()
     if product is None:
         flash("No se encontró ese producto.", "warning")
         return redirect(url_for("product_counter.due"))
 
-    store_code = session.get(STORE_SESSION_KEY)
-    if not store_code:
-        session[FOCUS_PRODUCT_SESSION_KEY] = product.code
-        return redirect(url_for("product_counter.free_inventory"))
-
-    return redirect(
-        url_for(
-            "product_counter.free_inventory",
-            q=product.code,
-            open_product=product.code,
-        )
-    )
+    # Forzar elección de depósito para evitar mostrar stock de un depósito anterior
+    session.pop(STORE_SESSION_KEY, None)
+    session[FOCUS_PRODUCT_SESSION_KEY] = product.code
+    return redirect(url_for("product_counter.free_inventory"))
 
 
 @product_counter_bp.route("/period/close", methods=["POST"])
@@ -267,15 +259,25 @@ def period_edit():
 @login_required
 def free_inventory():
     period = service.get_or_create_active_period(current_user.code)
+
+    if request.args.get("reset_store") == "1":
+        session.pop(STORE_SESSION_KEY, None)
+        session.pop(FOCUS_PRODUCT_SESSION_KEY, None)
+
     store_code = session.get(STORE_SESSION_KEY)
 
     # Paso 1: elegir depósito para iniciar el conteo
     if not store_code:
+        focus_code = session.get(FOCUS_PRODUCT_SESSION_KEY)
+        focus_product_obj = (
+            Product.query.filter_by(code=focus_code).first() if focus_code else None
+        )
         return render_template(
             "product_counter/free_inventory_select.html",
             **_page_context(
                 stores=service.get_stores(),
-                focus_product=session.get(FOCUS_PRODUCT_SESSION_KEY),
+                focus_product=focus_code,
+                focus_product_obj=focus_product_obj,
             ),
         )
 
@@ -372,12 +374,16 @@ def free_inventory_product(product_code):
         return ("", 404)
 
     view_user = request.args.get("user", "") or current_user.code
-    editable = view_user == current_user.code
+    effective_user = current_user.code if view_user == "all" else view_user
+    editable = effective_user == current_user.code
     row = service.build_row_for_product(
-        product, period, store_code, view_user, editable=editable
+        product, period, store_code, effective_user, editable=editable
     )
     return render_template(
-        "product_counter/partials/free_detail.html", row=row, notice=None
+        "product_counter/partials/free_detail.html",
+        row=row,
+        store=service.get_store(store_code),
+        notice=None,
     )
 
 
@@ -410,12 +416,12 @@ def free_inventory_count():
         )
         return render_template(
             "product_counter/partials/free_count_response.html",
-            row=row, notice=None,
+            row=row, store=service.get_store(store_code), notice=None,
         )
 
     return render_template(
         "product_counter/partials/free_count_response.html",
-        row=row, notice="Conteo guardado.",
+        row=row, store=service.get_store(store_code), notice="Conteo guardado.",
     )
 
 
@@ -438,7 +444,7 @@ def free_inventory_count_delete():
 
     return render_template(
         "product_counter/partials/free_count_response.html",
-        row=row, notice="Conteo quitado.",
+        row=row, store=service.get_store(store_code), notice="Conteo quitado.",
     )
 
 
@@ -584,6 +590,17 @@ def order_product_search():
     )
 
 
+@product_counter_bp.route("/orders/product-search/all")
+@login_required
+def order_product_search_all():
+    """Devuelve todos los códigos filtrados para selección en bloque."""
+    items = service.list_order_product_codes(
+        request.args.get("q", ""),
+        request.args.get("department", ""),
+    )
+    return {"items": items, "total": len(items)}
+
+
 @product_counter_bp.route("/orders/create", methods=["POST"])
 @login_required
 def order_create():
@@ -602,7 +619,7 @@ def order_create():
         return redirect(url_for("product_counter.orders"))
 
     flash(f"Orden {order.code} creada y asignada.", "success")
-    return redirect(url_for("product_counter.order_detail", order_id=order.id))
+    return redirect(url_for("product_counter.order_detail", order_id=order.id, created=1))
 
 
 def _get_accessible_order_or_404(order_id, allow_open_view=False):
@@ -645,6 +662,9 @@ def order_detail(order_id):
             can_submit=is_sup or order.assigned_to == current_user.code,
             store=service.get_store(order.store_code),
             assignable_users=service.get_users_for_assignment(),
+            departments=service.get_departments(),
+            product_choices=service.search_order_products(),
+            created_just_now=request.args.get("created") == "1",
         ),
     )
 
@@ -674,6 +694,12 @@ def order_print(order_id):
         period=db.session.get(ProductCounterPeriod, order.period_id),
         store=service.get_store(order.store_code),
         assigned_user=db.session.get(User, order.assigned_to),
+        created_by_user=db.session.get(User, order.created_by),
+        collaborators=service.get_order_collaborators(order),
+        order_status_label=service.ORDER_STATUS_LABELS_EXTENDED.get(
+            order.status, order.status
+        ),
+        units=service.get_unit_map(product_codes),
         items=items,
         products=products,
     )
@@ -731,6 +757,7 @@ def order_count(order_id):
         row=row,
         order=order,
         can_manage=service.is_supervisor(current_user),
+        store=service.get_store(order.store_code),
         notice="Conteo guardado." if not row.get("error") else None,
     )
 
@@ -754,6 +781,7 @@ def order_product_detail(order_id, product_code):
         row=row,
         order=order,
         can_manage=service.is_supervisor(current_user),
+        store=service.get_store(order.store_code),
     )
 
 
@@ -824,6 +852,49 @@ def order_add_collaborator(order_id):
     except Exception:
         flash("No se pudo agregar el colaborador.", "danger")
 
+    return redirect(url_for("product_counter.order_detail", order_id=order.id))
+
+
+@product_counter_bp.route("/orders/<int:order_id>/edit", methods=["POST"])
+@login_required
+def order_edit(order_id):
+    order = _get_accessible_order_or_404(order_id)
+    if order is None:
+        flash("Orden no encontrada o sin acceso.", "warning")
+        return redirect(url_for("product_counter.order_history"))
+    if not service.is_supervisor(current_user):
+        flash("Solo los supervisores pueden editar la orden.", "warning")
+        return redirect(url_for("product_counter.order_detail", order_id=order.id))
+    try:
+        service.update_order_name(order, request.form.get("name"))
+        flash("Nombre de la orden actualizado.", "success")
+    except ValueError as exc:
+        flash(str(exc), "warning")
+    except Exception:
+        flash("No se pudo actualizar la orden.", "danger")
+    return redirect(url_for("product_counter.order_detail", order_id=order.id))
+
+
+@product_counter_bp.route(
+    "/orders/<int:order_id>/collaborators/<collaborator_code>/remove",
+    methods=["POST"],
+)
+@login_required
+def order_remove_collaborator(order_id, collaborator_code):
+    order = _get_accessible_order_or_404(order_id)
+    if order is None:
+        flash("Orden no encontrada o sin acceso.", "warning")
+        return redirect(url_for("product_counter.order_history"))
+    if not service.is_supervisor(current_user):
+        flash("Solo los supervisores pueden quitar colaboradores.", "warning")
+        return redirect(url_for("product_counter.order_detail", order_id=order.id))
+    try:
+        service.remove_order_collaborator(order, collaborator_code)
+        flash("Colaborador quitado de la orden.", "success")
+    except ValueError as exc:
+        flash(str(exc), "warning")
+    except Exception:
+        flash("No se pudo quitar el colaborador.", "danger")
     return redirect(url_for("product_counter.order_detail", order_id=order.id))
 
 
@@ -1149,25 +1220,23 @@ def history():
         store_code = stores[0].code
     raw_user = request.args.get("user")
     user_filter = "" if raw_user == "all" else (raw_user or current_user.code)
-    status_filter = (request.args.get("status") or "").strip()
+    operation = (request.args.get("operation") or "").strip()
     department = (request.args.get("department") or "").strip()
     search = (request.args.get("q") or "").strip()
-    rows, pagination, total_products, counted_total = service.get_product_history(
-        period_id, store_code, user_filter, status_filter, department, search, page
+    rows, pagination, totals = service.list_count_history(
+        period_id, store_code, user_filter, department, search, operation, page
     )
     count_users = service.get_count_users(period_id, store_code, current_user.code)
     return render_template(
         "product_counter/history_products.html",
         **_page_context(
-            period=period, rows=rows, pagination=pagination,
-            total_products=total_products, counted_total=counted_total,
-            pending_total=max(total_products - counted_total, 0),
+            period=period, rows=rows, pagination=pagination, totals=totals,
             periods=ProductCounterPeriod.query.order_by(
                 ProductCounterPeriod.date_from.desc()
             ).all(),
             stores=stores, count_users=count_users,
             selected_period=period_id, selected_store=store_code,
-            selected_user=user_filter or "all", status_filter=status_filter,
+            selected_user=user_filter or "all", operation=operation,
             department=department, search=search, departments=service.get_departments(),
             is_supervisor_page=is_sup,
         ),

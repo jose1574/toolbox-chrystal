@@ -1,200 +1,65 @@
 {% extends "base.html" %}
-{% block title %}Resumen de conteo - Contador de Productos - Toolbox{% endblock %}
+{% block title %}Resumen del conteo{% endblock %}
 
 {% block page_header %}
-  {% set breadcrumb_items = [
-    {"label": "Inicio", "url": url_for("main.index")},
-    {"label": "Inventario", "url": url_for("inventory.index")},
-    {"label": "Contador de productos", "url": url_for("product_counter.panel")},
-    {"label": "Inventario libre", "url": url_for("product_counter.free_inventory")},
-    {"label": "Resumen", "url": None}
-  ] %}
   {% include "product_counter/partials/page_header.html" %}
 {% endblock %}
 
 {% block content %}
-<style>
-  .pc-sum-table thead th { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; }
-  .pc-title { font-size: 1.35rem; }
-  @media (min-width: 768px) { .pc-title { font-size: 1.75rem; } }
-</style>
-
-<div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
-  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 gap-md-3 mb-3">
+<div class="m-wrap">
+  <header class="m-head">
     <div>
-      <h1 class="fw-semibold text-body mb-1 pc-title">Resumen del conteo</h1>
-      <p class="text-body-secondary mb-0">
-        Reporte <strong>{{ report.code }}</strong> &middot;
-        Depósito <strong>{{ store.code if store else report.store_code }}</strong> &middot;
-        {{ summary.total_counted }} productos contados
-      </p>
+      <h1 class="m-title">Resumen del conteo</h1>
+      <p class="m-sub"><span class="m-mono">{{ report.code }}</span> &middot; {{ store.description if store else report.store_code }}</p>
     </div>
-    <div class="d-flex gap-2 flex-wrap">
-      <a href="{{ url_for('product_counter.free_inventory') }}" class="btn btn-outline-secondary btn-sm">
-        Seguir contando
-      </a>
+    <div class="m-actions">
+      <a href="{{ url_for('product_counter.free_inventory') }}" class="m-btn m-btn--sm">Seguir contando</a>
       <form method="post" action="{{ url_for('product_counter.free_inventory_submit') }}" class="m-0"
-            onsubmit="return confirm('Se enviará el reporte al supervisor con las operaciones de ajuste pendientes. ¿Continuar?');">
-        <button type="submit" class="btn btn-success btn-sm">
-          Enviar al supervisor
-        </button>
+            onsubmit="return confirm('¿Enviar este reporte al supervisor?');">
+        <button type="submit" class="m-btn m-btn--primary m-btn--sm">Enviar al supervisor</button>
       </form>
     </div>
+  </header>
+
+  <div class="m-metrics">
+    <span><strong>{{ summary.total_counted }}</strong> contados</span>
+    <span><strong class="m-ok">{{ summary.positives|length }}</strong> sobrantes</span>
+    <span><strong class="m-danger">{{ summary.negatives|length }}</strong> faltantes</span>
+    <span><strong>{{ summary.zeros|length }}</strong> exactos</span>
   </div>
 
-  {# Totales #}
-  <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
-      <div class="card border border-success-subtle bg-success-subtle h-100">
-        <div class="card-body py-3">
-          <div class="small fw-semibold text-success-emphasis text-uppercase">Sobrantes (carga)</div>
-          <div class="h4 fw-semibold text-success-emphasis mb-0">
-            {{ summary.positives|length }}
-            <span class="fs-6">(+{{ "%.2f"|format(summary.total_positive) }})</span>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="card border border-danger-subtle bg-danger-subtle h-100">
-        <div class="card-body py-3">
-          <div class="small fw-semibold text-danger-emphasis text-uppercase">Faltantes (descarga)</div>
-          <div class="h4 fw-semibold text-danger-emphasis mb-0">
-            {{ summary.negatives|length }}
-            <span class="fs-6">({{ "%.2f"|format(summary.total_negative) }})</span>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="card border border-secondary-subtle bg-body-tertiary h-100">
-        <div class="card-body py-3">
-          <div class="small fw-semibold text-body-secondary text-uppercase">Sin diferencia</div>
-          <div class="h4 fw-semibold text-body mb-0">{{ summary.zeros|length }}</div>
-        </div>
-      </div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="card border border-secondary-subtle bg-body-tertiary h-100">
-        <div class="card-body py-3">
-          <div class="small fw-semibold text-body-secondary text-uppercase">Total contado</div>
-          <div class="h4 fw-semibold text-body mb-0">{{ summary.total_counted }}</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  {# Sobrantes #}
-  {% if summary.positives %}
-    <div class="card border border-success-subtle bg-body shadow-sm mb-3">
-      <div class="card-header bg-success-subtle fw-semibold text-success-emphasis">
-        Sobrantes → Operación de carga (LOAD)
-      </div>
-      <div class="card-body p-0">
+  {% for label, items, show_diff in [
+    ("Sobrantes (Carga)", summary.positives, True),
+    ("Faltantes (Descarga)", summary.negatives, True),
+    ("Sin diferencia", summary.zeros, False)
+  ] %}
+    {% if items %}
+      <div class="m-box mb-3">
+        <div class="m-box__bar"><span>{{ label }}</span><span class="m-mono">{{ items|length }}</span></div>
         <div class="table-responsive">
-           <table class="table table-sm table-hover pc-sum-table pc-responsive-table mb-0">
-            <thead class="table-light">
-              <tr>
-                <th>Código</th><th>Producto</th>
-                <th class="text-end">Sistema</th><th class="text-end">Contado</th>
-                <th class="text-end">Diferencia</th>
-              </tr>
+          <table class="m-table">
+            <thead>
+              <tr><th>Producto</th><th class="text-end">Sistema</th><th class="text-end">Contado</th>{% if show_diff %}<th class="text-end">Dif.</th>{% endif %}</tr>
             </thead>
             <tbody>
-              {% for c in summary.positives %}
+              {% for c in items %}
                 {% set p = summary.products.get(c.product_code) %}
                 <tr>
-                   <td class="text-nowrap fw-semibold" data-label="Código">{{ c.product_code }}</td>
-                   <td data-label="Producto">{{ p.description if p else "—" }}</td>
-                   <td class="text-end" data-label="Sistema">{{ "%.2f"|format(c.system_qty) }}</td>
-                   <td class="text-end" data-label="Contado">{{ "%.2f"|format(c.counted_qty) }}</td>
-                   <td class="text-end fw-semibold text-success" data-label="Diferencia">+{{ "%.2f"|format(c.difference) }}</td>
+                  <td><div>{{ p.description if p else "—" }}</div><div class="m-mono m-faint small">{{ c.product_code }}</div></td>
+                  <td class="text-end m-mono">{{ "%.2f"|format(c.system_qty) }}</td>
+                  <td class="text-end m-mono">{{ "%.2f"|format(c.counted_qty) }}</td>
+                  {% if show_diff %}
+                    <td class="text-end m-mono {% if c.difference > 0 %}m-ok{% else %}m-danger{% endif %}">{{ "%+.2f"|format(c.difference) }}</td>
+                  {% endif %}
                 </tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
       </div>
-    </div>
-  {% endif %}
-
-  {# Faltantes #}
-  {% if summary.negatives %}
-    <div class="card border border-danger-subtle bg-body shadow-sm mb-3">
-      <div class="card-header bg-danger-subtle fw-semibold text-danger-emphasis">
-        Faltantes → Operación de descarga (DOWNLOAD)
-      </div>
-      <div class="card-body p-0">
-        <div class="table-responsive">
-           <table class="table table-sm table-hover pc-sum-table pc-responsive-table mb-0">
-            <thead class="table-light">
-              <tr>
-                <th>Código</th><th>Producto</th>
-                <th class="text-end">Sistema</th><th class="text-end">Contado</th>
-                <th class="text-end">Diferencia</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for c in summary.negatives %}
-                {% set p = summary.products.get(c.product_code) %}
-                <tr>
-                   <td class="text-nowrap fw-semibold" data-label="Código">{{ c.product_code }}</td>
-                   <td data-label="Producto">{{ p.description if p else "—" }}</td>
-                   <td class="text-end" data-label="Sistema">{{ "%.2f"|format(c.system_qty) }}</td>
-                   <td class="text-end" data-label="Contado">{{ "%.2f"|format(c.counted_qty) }}</td>
-                   <td class="text-end fw-semibold text-danger" data-label="Diferencia">{{ "%.2f"|format(c.difference) }}</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  {% endif %}
-
-  {# Sin diferencia #}
-  {% if summary.zeros %}
-    <div class="card border border-secondary-subtle bg-body shadow-sm mb-3">
-      <div class="card-header bg-body-tertiary fw-semibold text-body-secondary">
-        Sin diferencia (sin operación) — {{ summary.zeros|length }} productos
-      </div>
-      <div class="card-body p-0">
-        <div class="table-responsive">
-           <table class="table table-sm table-hover pc-sum-table pc-responsive-table mb-0">
-            <thead class="table-light">
-              <tr>
-                <th>Código</th><th>Producto</th>
-                <th class="text-end">Sistema</th><th class="text-end">Contado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for c in summary.zeros %}
-                {% set p = summary.products.get(c.product_code) %}
-                <tr>
-                   <td class="text-nowrap fw-semibold" data-label="Código">{{ c.product_code }}</td>
-                   <td data-label="Producto">{{ p.description if p else "—" }}</td>
-                   <td class="text-end" data-label="Sistema">{{ "%.2f"|format(c.system_qty) }}</td>
-                   <td class="text-end" data-label="Contado">{{ "%.2f"|format(c.counted_qty) }}</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  {% endif %}
-
-  <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap small text-body-secondary border-top border-secondary-subtle pt-3">
-    <span>
-      Al enviar, se crean <strong>1 operación de carga</strong> y
-      <strong>1 operación de descarga</strong> agrupadas en Chyrstal
-      (pendientes de aprobación del supervisor).
-    </span>
-    <span>Reporte {{ report.code }}</span>
-  </div>
+    {% endif %}
+  {% endfor %}
 </div>
 {% endblock %}
 
-{% block page_footer %}
-  {% include "product_counter/partials/page_footer.html" %}
-{% endblock %}
+{% block page_footer %}{% include "product_counter/partials/page_footer.html" %}{% endblock %}

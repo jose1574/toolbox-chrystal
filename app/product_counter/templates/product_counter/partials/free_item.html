@@ -1,20 +1,24 @@
-{# Fila táctil optimizada para celular (64px alto mínimo, 2 líneas limpias). #}
 {% set item_user = request.args.get("user") or current_user.code %}
-<li id="{{ row.row_id }}" {% if oob is defined and oob %}hx-swap-oob="outerHTML"{% endif %}
-    class="list-group-item border-0 border-bottom px-0 py-0">
+<li id="{{ row.row_id }}" {% if oob is defined and oob %}hx-swap-oob="outerHTML"{% endif %}>
   <button type="button" data-product-code="{{ row.product.code }}"
-          class="d-flex w-100 align-items-center justify-content-between gap-3 text-start px-3 py-3 border-0 pc-item"
+          class="m-row m-row--click"
           data-bs-toggle="modal" data-bs-target="#pc-detail-modal"
           hx-get="{{ url_for('product_counter.free_inventory_product', product_code=row.product.code, user=item_user) }}"
           hx-target="#pc-detail-body" hx-swap="innerHTML">
-    <span class="min-w-0 flex-grow-1">
-      <span class="d-block pc-item-name text-truncate">{{ row.product.description }}</span>
-      <span class="pc-code">{{ row.product.code }}</span>
-    </span>
-    {% if row.counted_qty is not none %}
-      <span class="pc-pill pc-pill--ok pc-num fw-semibold">{{ "%.2f"|format(row.counted_qty) }}</span>
-    {% else %}
-      <span class="small text-body-secondary">Contar</span>
-    {% endif %}
+    <div class="m-row__main">
+      <div class="m-row__title text-truncate">{{ row.product.description }}</div>
+      <div class="m-row__meta">
+        <span class="m-mono">{{ row.product.code }}</span>
+        {% if row.department_label %}<span>&middot; {{ row.department_label }}</span>{% endif %}
+        {% if item_user == "all" and row.count %}<span>&middot; {{ row.count.user_code }}</span>{% endif %}
+      </div>
+    </div>
+    <div class="flex-shrink-0">
+      {% if row.counted_qty is not none %}
+        <span class="m-mono m-ok fw-semibold">{{ "%.2f"|format(row.counted_qty) }}</span>
+      {% else %}
+        <span class="small m-faint">Contar</span>
+      {% endif %}
+    </div>
   </button>
 </li>

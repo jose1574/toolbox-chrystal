@@ -1,34 +1,39 @@
-{# Fila compacta para el conteo de una orden. #}
-<li id="{{ row.row_id }}" {% if oob is defined and oob %}hx-swap-oob="outerHTML"{% endif %}
-    class="list-group-item border-0 border-bottom px-0 py-0">
+<li id="{{ row.row_id }}" {% if oob is defined and oob %}hx-swap-oob="outerHTML"{% endif %} class="m-row p-0">
   <button type="button" data-order-product-code="{{ row.product.code }}"
-          class="d-flex w-100 align-items-center justify-content-between gap-3 text-start px-3 py-3 border-0 pc-item"
+          class="m-row m-row--click border-0"
           data-bs-toggle="modal" data-bs-target="#pc-order-detail-modal"
           hx-get="{{ url_for('product_counter.order_product_detail', order_id=order.id, product_code=row.product.code) }}"
           hx-target="#pc-order-detail-body" hx-swap="innerHTML">
-    <span class="min-w-0 flex-grow-1">
-      <span class="d-block pc-item-name text-truncate">{{ row.product.description }}</span>
-      <span class="d-flex align-items-center gap-2 flex-wrap mt-1">
-        <span class="pc-code">{{ row.product.code }}{% if row.unit_label %} · {{ row.unit_label }}{% endif %}</span>
+    <div class="m-row__main">
+      <div class="m-row__title text-truncate">{{ row.product.description }}</div>
+      <div class="m-row__meta">
+        <span class="m-mono">{{ row.product.code }}</span>
+        {% if row.unit_label %}<span>&middot; {{ row.unit_label }}</span>{% endif %}
         {% if row.open_conflict %}
-          <span class="pc-pill pc-pill--warn">Conflicto</span>
+          <span class="m-status m-status--danger">Conflicto</span>
         {% elif row.item.status == "COUNTED" %}
-          <span class="pc-pill pc-pill--ok">Contado</span>
-        {% else %}
-          <span class="pc-pill pc-pill--steel">Pendiente</span>
+          <span class="m-status m-status--ok">Contado</span>
         {% endif %}
-      </span>
-    </span>
-    <span class="text-end flex-shrink-0">
+      </div>
+    </div>
+    <div class="text-end flex-shrink-0">
       {% if row.my_count %}
-        <strong class="pc-num d-block text-body">{{ "%.2f"|format(row.my_count.counted_qty) }}</strong>
+        <div class="m-mono fw-semibold">{{ "%.2f"|format(row.my_count.counted_qty) }}</div>
         {% set diff = row.my_count.difference %}
-        <small class="{% if diff > 0 %}text-success{% elif diff < 0 %}text-danger{% else %}text-body-secondary{% endif %}">
+        <div class="m-mono small {% if diff > 0 %}m-ok{% elif diff < 0 %}m-danger{% else %}m-faint{% endif %}">
           {{ "%+.2f"|format(diff) }}
-        </small>
+        </div>
       {% else %}
-        <span class="small text-body-secondary">Contar</span>
+        <span class="small m-faint">Contar</span>
       {% endif %}
-    </span>
+    </div>
   </button>
+
+  {% if can_manage and not row.all_counts and order.status in ("PENDING", "IN_PROGRESS") %}
+    <form method="post" class="pe-3 m-0"
+          action="{{ url_for('product_counter.order_remove_product', order_id=order.id, product_code=row.product.code) }}"
+          onsubmit="return confirm('¿Quitar {{ row.product.code }}?');">
+      <button type="submit" class="m-btn m-btn--text m-btn--sm" title="Quitar" aria-label="Quitar {{ row.product.code }}">&times;</button>
+    </form>
+  {% endif %}
 </li>

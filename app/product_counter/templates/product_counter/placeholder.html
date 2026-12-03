@@ -1,36 +1,9 @@
 {% extends "base.html" %}
-{% block title %}{{ section_title }} - Contador de Productos - Toolbox{% endblock %}
-
-{% block page_header %}
-  {% set breadcrumb_items = [
-    {"label": "Inicio", "url": url_for("main.index")},
-    {"label": "Inventario", "url": url_for("inventory.index")},
-    {"label": "Contador de productos", "url": url_for("product_counter.panel")},
-    {"label": section_title, "url": None}
-  ] %}
-  {% include "product_counter/partials/page_header.html" %}
-{% endblock %}
-
+{% block title %}{{ section_title }}{% endblock %}
+{% block page_header %}{% include "product_counter/partials/page_header.html" %}{% endblock %}
 {% block content %}
-<style>
-  .pc-title { font-size: 1.35rem; }
-  @media (min-width: 768px) { .pc-title { font-size: 1.75rem; } }
-</style>
-
-<div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
-  <h1 class="fw-semibold text-body mb-1 pc-title">{{ section_title }}</h1>
-  <p class="text-body-secondary mb-4">{{ section_description }}</p>
-
-  <div class="card border border-secondary-subtle bg-body shadow-sm">
-    <div class="card-body text-center py-5">
-      <h5 class="fw-semibold text-body">En construcción</h5>
-      <p class="text-body-secondary mb-3">Esta sección se habilita en una fase posterior del desarrollo.</p>
-      <a href="{{ url_for('product_counter.panel') }}" class="btn btn-outline-secondary btn-sm">Volver al panel</a>
-    </div>
-  </div>
+<div class="m-wrap--narrow">
+  <div class="m-box"><div class="m-empty">{{ section_title }} &middot; {{ section_description }}</div></div>
 </div>
 {% endblock %}
-
-{% block page_footer %}
-  {% include "product_counter/partials/page_footer.html" %}
-{% endblock %}
+{% block page_footer %}{% include "product_counter/partials/page_footer.html" %}{% endblock %}

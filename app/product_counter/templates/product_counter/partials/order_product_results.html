@@ -1,18 +1,22 @@
-<div class="list-group list-group-flush border rounded overflow-auto" style="max-height: 18rem;">
+<div class="m-scroll">
   {% for entry in product_choices %}
     {% set p = entry.product %}
-    <label class="list-group-item d-flex align-items-center gap-2 py-2">
-      <input class="form-check-input flex-shrink-0 order-product-option" type="checkbox"
-             value="{{ p.code }}" data-name="{{ p.description }}"
-             data-department="{{ entry.department }}" data-unit="{{ entry.unit }}">
-      <span class="flex-grow-1" style="min-width:0;">
-        <span class="d-block small fw-semibold text-truncate">{{ p.description }}</span>
-        <span class="d-block text-body-secondary" style="font-size:.75rem;">
-          {{ p.code }} · {{ entry.department }} · {{ entry.unit }}
-        </span>
-      </span>
+    <label class="m-option">
+      <div class="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
+        <input class="form-check-input flex-shrink-0 order-product-option mt-0" type="checkbox"
+               value="{{ p.code }}" data-name="{{ p.description }}"
+               data-department="{{ entry.department }}" data-unit="{{ entry.unit }}">
+        <div class="min-w-0">
+          <div class="m-row__title text-truncate">{{ p.description }}</div>
+          <div class="m-row__meta">
+            <span class="m-mono">{{ p.code }}</span>
+            <span>&middot; {{ entry.department }}</span>
+            <span>&middot; {{ entry.unit }}</span>
+          </div>
+        </div>
+      </div>
     </label>
   {% else %}
-    <div class="list-group-item small text-body-secondary">No se encontraron productos.</div>
+    <div class="m-empty">Sin coincidencias.</div>
   {% endfor %}
 </div>

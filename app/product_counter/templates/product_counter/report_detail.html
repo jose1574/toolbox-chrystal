@@ -1,185 +1,88 @@
 {% extends "base.html" %}
-{% block title %}{{ report.code }} - Reporte de inventario - Toolbox{% endblock %}
+{% block title %}{{ report.code }} — Reporte{% endblock %}
 
 {% block page_header %}
-  {% set breadcrumb_items = [
-    {"label": "Inicio", "url": url_for("main.index")},
-    {"label": "Inventario", "url": url_for("inventory.index")},
-    {"label": "Contador de productos", "url": url_for("product_counter.panel")},
-    {"label": "Reportes", "url": url_for("product_counter.reports")},
-    {"label": report.code, "url": None}
-  ] %}
   {% include "product_counter/partials/page_header.html" %}
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
-  {# ===== Cabecera ===== #}
-  <div class="pc-hero">
-    <div class="pc-hero__main">
-      <span class="pc-hero__icon" aria-hidden="true">
-        <svg fill="currentColor" viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2zm0 15l-5-2.18L7 18V5h10v13z"/></svg>
+<div class="m-wrap">
+  <header class="m-head">
+    <div>
+      <h1 class="m-title">{{ order.name if order else "Conteo libre" }}</h1>
+      <p class="m-sub">
+        <span class="m-mono">{{ report.code }}</span>
+        &middot; <span class="m-status {% if report.status == 'PENDING_REVIEW' %}m-status--warn{% elif report.status == 'APPROVED' %}m-status--ok{% elif report.status == 'RETURNED' %}m-status--danger{% endif %}">{{ status_label }}</span>
+        &middot; {{ store.description if store else report.store_code }}
+        &middot; {{ creator.description if creator else report.created_by }}
+      </p>
+    </div>
+    <a href="{{ url_for('product_counter.report_pdf', report_id=report.id) }}" target="_blank" rel="noopener" class="m-btn m-btn--sm">PDF Carta</a>
+  </header>
+
+  {% if report.status == "PENDING_REVIEW" and (report.load_operation_correlative or report.download_operation_correlative) %}
+    <div class="m-note">
+      <span>
+        {% if report.load_operation_correlative %}Carga pendiente <span class="m-mono">#{{ report.load_operation_correlative }}</span>{% endif %}
+        {% if report.load_operation_correlative and report.download_operation_correlative %} &middot; {% endif %}
+        {% if report.download_operation_correlative %}Descarga pendiente <span class="m-mono">#{{ report.download_operation_correlative }}</span>{% endif %}
       </span>
-      <div class="pc-hero__body">
-        <div class="d-flex gap-2 flex-wrap mb-1">
-          <span class="pc-code">{{ report.code }}</span>
-          <span class="pc-pill {% if report.status == 'PENDING_REVIEW' %}pc-pill--warn{% elif report.status == 'APPROVED' %}pc-pill--ok{% elif report.status == 'RETURNED' %}pc-pill--danger{% else %}pc-pill--steel{% endif %}">{{ status_label }}</span>
-          <span class="pc-pill pc-pill--steel">{{ "Orden" if report.kind == "ORDER" else "Inventario libre" }}</span>
-        </div>
-        <h1 class="pc-hero__title">Detalle del reporte</h1>
-        <p class="pc-hero__subtitle small">
-          {{ creator.description if creator else report.created_by }} ({{ report.created_by }}) &middot;
-          Depósito {{ store.description if store else report.store_code }} &middot;
-          Enviado {{ report.submitted_at.strftime("%d/%m/%Y %H:%M") if report.submitted_at else "—" }}
-          {% if order %}&middot; {{ order.code }} — {{ order.name }}{% endif %}
-        </p>
-      </div>
     </div>
-    <div class="pc-hero__actions">
-      <a href="{{ url_for('product_counter.report_pdf', report_id=report.id) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">Abrir PDF</a>
-    </div>
+  {% elif report.status == "APPROVED" %}
+    <div class="m-note">Aprobado por {{ reviewer.description if reviewer else report.reviewed_by }} &middot; {{ report.reviewed_at.strftime("%d/%m/%Y %H:%M") if report.reviewed_at else "" }}</div>
+  {% elif report.status == "RETURNED" %}
+    <div class="m-note"><span class="m-danger">Devuelto: {{ report.return_reason }}</span></div>
+  {% endif %}
+
+  <div class="m-metrics">
+    <span><strong>{{ counts|length }}</strong> productos</span>
+    <span><strong class="m-ok">{{ summary.positives|length }}</strong> sobrantes</span>
+    <span><strong class="m-danger">{{ summary.negatives|length }}</strong> faltantes</span>
+    <span><strong>{{ summary.zeros|length }}</strong> exactos</span>
   </div>
 
-  {% if report.status == "PENDING_REVIEW" %}
-    <div class="alert alert-warning py-2 small" role="status">
-      {% if report.load_operation_correlative %}Carga pendiente #{{ report.load_operation_correlative }}{% endif %}
-      {% if report.load_operation_correlative and report.download_operation_correlative %} &middot; {% endif %}
-      {% if report.download_operation_correlative %}Descarga pendiente #{{ report.download_operation_correlative }}{% endif %}
-      {% if not report.load_operation_correlative and not report.download_operation_correlative %}No requiere ajustes de inventario; puede aprobarse el reporte.{% endif %}
-    </div>
-  {% endif %}
-
-  {% if report.status == "APPROVED" %}
-    <div class="alert alert-success py-2 small">
-      Aprobado por <strong>{{ reviewer.description if reviewer else report.reviewed_by }}</strong>
-      el {{ report.reviewed_at.strftime("%d/%m/%Y %H:%M") if report.reviewed_at else "—" }}.
-    </div>
-  {% endif %}
-  {% if report.status == "RETURNED" %}
-    <div class="alert alert-warning">
-      <div class="fw-semibold">Reporte devuelto por {{ reviewer.description if reviewer else report.reviewed_by }}</div>
-      <div>{{ report.return_reason }}</div>
-      {% if report.load_operation_correlative or report.download_operation_correlative %}
-        <hr>
-        <div class="small">Las operaciones no fueron procesadas y siguen pendientes en Chyrstal. Para evitar duplicar ajustes, este reporte no puede reenviarse hasta cancelar las operaciones por el procedimiento autorizado del ERP.</div>
-      {% endif %}
-    </div>
-  {% endif %}
-
-  <div class="pc-section-label">Resumen del reporte</div>
-  <div class="row g-2 mb-3 pc-report-summary">
-    <div class="col-6 col-md-3">
-      <div class="pc-stat pc-stat--steel">
-        <span class="pc-stat__body">
-          <strong class="pc-stat__num">{{ counts|length }}</strong>
-          <span class="pc-stat__label">Productos</span>
-        </span>
-      </div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="pc-stat pc-stat--ok">
-        <span class="pc-stat__body">
-          <strong class="pc-stat__num">{{ summary.positives|length }} <span style="font-size:.9rem;">(+{{ "%.2f"|format(summary.total_positive) }})</span></strong>
-          <span class="pc-stat__label">Sobrantes / carga</span>
-        </span>
-      </div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="pc-stat pc-stat--danger">
-        <span class="pc-stat__body">
-          <strong class="pc-stat__num">{{ summary.negatives|length }} <span style="font-size:.9rem;">({{ "%.2f"|format(summary.total_negative) }})</span></strong>
-          <span class="pc-stat__label">Faltantes / descarga</span>
-        </span>
-      </div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="pc-stat pc-stat--info">
-        <span class="pc-stat__body">
-          <strong class="pc-stat__num">{{ summary.zeros|length }}</strong>
-          <span class="pc-stat__label">Sin diferencia</span>
-        </span>
-      </div>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="card-header">Productos contados</div>
-    <div class="pc-report-count-list">
-      {% for count in counts %}
-        {% set p = products.get(count.product_code) %}
-        <article class="pc-report-count-row">
-          <div class="pc-report-count-product">
-            <span class="pc-item-name">{{ p.description if p else "Producto no disponible" }}</span>
-            <span class="pc-code">{{ count.product_code }}</span>
-          </div>
-
-          <div class="pc-report-count-metrics" aria-label="Cantidades del conteo">
-            <div class="pc-report-count-metric">
-              <span>Sistema</span>
-              <strong>{{ "%.2f"|format(count.system_qty) }}</strong>
-            </div>
-            <div class="pc-report-count-metric">
-              <span>Contado</span>
-              <strong>{{ "%.2f"|format(count.counted_qty) }}</strong>
-            </div>
-            <div class="pc-report-count-metric">
-              <span>Diferencia</span>
-              <strong class="{% if count.difference > 0 %}pc-report-count-positive{% elif count.difference < 0 %}pc-report-count-negative{% endif %}">
+  <div class="m-box mb-4">
+    <div class="table-responsive">
+      <table class="m-table">
+        <thead>
+          <tr><th>Producto</th><th>Contó</th><th class="text-end">Sistema</th><th class="text-end">Contado</th><th class="text-end">Dif.</th></tr>
+        </thead>
+        <tbody>
+          {% for count in counts %}
+            {% set p = products.get(count.product_code) %}
+            <tr>
+              <td>
+                <div>{{ p.description if p else "—" }}</div>
+                <div class="m-mono m-faint small">{{ count.product_code }} &middot; {{ units.get(count.product_code, "—") }}</div>
+              </td>
+              <td class="small m-muted">{{ count_users.get(count.user_code).description if count_users.get(count.user_code) else count.user_code }}</td>
+              <td class="text-end m-mono">{{ "%.2f"|format(count.system_qty) }}</td>
+              <td class="text-end m-mono">{{ "%.2f"|format(count.counted_qty) }}</td>
+              <td class="text-end m-mono {% if count.difference > 0 %}m-ok{% elif count.difference < 0 %}m-danger{% else %}m-faint{% endif %}">
                 {{ "%+.2f"|format(count.difference) }}
-              </strong>
-            </div>
-          </div>
-
-          <div class="pc-report-count-operation">
-            {% if count.operation_type == "LOAD" %}
-              <span class="pc-pill pc-pill--ok">Carga</span>
-            {% elif count.operation_type == "DOWNLOAD" %}
-              <span class="pc-pill pc-pill--danger">Descarga</span>
-            {% else %}
-              <span class="pc-pill pc-pill--steel">Sin diferencia</span>
-            {% endif %}
-          </div>
-
-          <details class="pc-report-count-meta">
-            <summary>Más información</summary>
-            <div>
-              Unidad: {{ units.get(count.product_code, "—") }}
-              <span aria-hidden="true">·</span>
-              Contó: {{ count_users.get(count.user_code).description if count_users.get(count.user_code) else count.user_code }}
-            </div>
-          </details>
-        </article>
-      {% else %}
-        <div class="text-center py-4" style="color: var(--pc-muted);">Este reporte no tiene productos.</div>
-      {% endfor %}
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="m-empty">Sin productos.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
   </div>
-
-  {% if participants %}
-    <div class="card mt-3">
-      <div class="card-body">
-        <h2 class="pc-section-label mb-2">Usuarios participantes</h2>
-        <div class="d-flex flex-wrap gap-2">
-          {% for participant in participants %}<span class="pc-pill pc-pill--steel">{{ participant.description }} · {{ participant.code }}</span>{% endfor %}
-        </div>
-      </div>
-    </div>
-  {% endif %}
 
   {% if can_review and report.status == "PENDING_REVIEW" %}
-    <div class="card mt-3">
-      <div class="card-header">Decisión del supervisor</div>
-      <div class="card-body">
-        <div class="small mb-3" style="color: var(--pc-muted);">La aprobación aplica las operaciones. La devolución no las procesa y requiere observación.</div>
-        <label class="form-label small" for="return-reason">Motivo de devolución</label>
-        <form method="post" action="{{ url_for('product_counter.report_return', report_id=report.id) }}" class="mb-3">
-          <textarea class="form-control form-control-sm" id="return-reason" name="return_reason" rows="2" required maxlength="2000" placeholder="Indica qué debe revisarse o recontarse"></textarea>
-          <button type="submit" class="btn btn-outline-danger btn-sm mt-2" onclick="return confirm('¿Devolver este reporte? Las operaciones no se procesarán.');">Devolver reporte</button>
+    <div class="d-flex flex-column gap-3">
+      <form method="post" action="{{ url_for('product_counter.report_approve', report_id=report.id) }}"
+            onsubmit="return confirm('¿Aprobar y aplicar ajustes en Chyrstal?');">
+        <button type="submit" class="m-btn m-btn--primary m-btn--lg">Aprobar y aplicar en Chyrstal</button>
+      </form>
+      <details class="m-fold mt-0">
+        <summary>Devolver reporte</summary>
+        <form method="post" action="{{ url_for('product_counter.report_return', report_id=report.id) }}" class="pt-2">
+          <textarea class="m-input mb-2" name="return_reason" rows="2" required maxlength="2000" placeholder="Motivo de devolución..."></textarea>
+          <button type="submit" class="m-btn m-btn--danger m-btn--sm" onclick="return confirm('¿Devolver este reporte?');">Confirmar devolución</button>
         </form>
-        <form method="post" action="{{ url_for('product_counter.report_approve', report_id=report.id) }}" onsubmit="return confirm('Se aplicarán en Chyrstal las operaciones pendientes asociadas al reporte. ¿Deseas aprobarlo?');">
-          <button type="submit" class="btn btn-primary">Aprobar y aplicar</button>
-        </form>
-      </div>
+      </details>
     </div>
   {% endif %}
 </div>

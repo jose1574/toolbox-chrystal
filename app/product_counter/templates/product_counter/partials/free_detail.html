@@ -1,43 +1,19 @@
-{# Bottom Sheet táctil de conteo con una mano (HTMX). #}
-<div class="mb-2">
-  <div class="pc-code mb-1">{{ row.product.code }}{% if row.unit_label %} &middot; {{ row.unit_label }}{% endif %}</div>
-  <div class="fw-semibold text-body" style="font-size: 1.05rem; line-height: 1.25;">{{ row.product.description }}</div>
+<div class="mb-3">
+  <div class="m-mono m-faint small">{{ row.product.code }}{% if row.unit_label %} &middot; {{ row.unit_label }}{% endif %}</div>
+  <div class="fw-semibold mt-1" style="font-size: 1rem;">{{ row.product.description }}</div>
 </div>
 
-<div class="d-flex justify-content-between align-items-center rounded px-3 py-2 mb-3" style="background: var(--pc-surface-2); font-size: 0.85rem;">
-  <span class="text-body-secondary">Sistema: <strong class="pc-num text-body">{{ "%.2f"|format(row.system_qty) }}</strong></span>
-  <span id="pc-live-diff" class="pc-num fw-semibold">
+<div class="d-flex justify-content-between align-items-center py-2 mb-3 border-top border-bottom small" style="border-color: var(--m-line) !important;">
+  <span class="m-muted">Sistema <strong class="m-mono text-body ms-1">{{ "%.2f"|format(row.system_qty) }}</strong></span>
+  <span id="pc-live-diff" class="m-mono {% if row.difference is not none %}{% if row.difference > 0 %}m-ok{% elif row.difference < 0 %}m-danger{% else %}m-ok{% endif %}{% else %}m-faint{% endif %}">
     {% if row.difference is not none %}
-      {% if row.difference > 0 %}
-        <span style="color: var(--pc-ok);">+{{ "%.2f"|format(row.difference) }} Sobrante</span>
-      {% elif row.difference < 0 %}
-        <span style="color: var(--pc-danger);">{{ "%.2f"|format(row.difference) }} Faltante</span>
-      {% else %}
-        <span style="color: var(--pc-ok);">Exacto</span>
-      {% endif %}
-    {% else %}
-      <span class="text-body-secondary">Pendiente</span>
-    {% endif %}
+      {% if row.difference > 0 %}+{{ "%.2f"|format(row.difference) }}{% elif row.difference < 0 %}{{ "%.2f"|format(row.difference) }}{% else %}Exacto{% endif %}
+    {% else %}—{% endif %}
   </span>
 </div>
 
-{% if row.operation_type == "LOAD" %}
-  <div class="alert alert-success py-2 small mb-3">
-    Sobrante: se cargará <strong>+{{ "%.2f"|format(row.difference) }}</strong> al depósito.
-  </div>
-{% elif row.operation_type == "DOWNLOAD" %}
-  <div class="alert alert-danger py-2 small mb-3">
-    Faltante: se descargará <strong>{{ "%.2f"|format(row.difference) }}</strong> del depósito.
-  </div>
-{% endif %}
-
-{% if notice %}
-  <span class="d-none" data-pc-close-after-save="true"></span>
-  <div class="alert alert-success py-2 small mb-3" role="status">{{ notice }}</div>
-{% endif %}
-{% if row.error %}
-  <div class="alert alert-warning py-2 small mb-3" role="alert">{{ row.error }}</div>
-{% endif %}
+{% if notice %}<span class="d-none" data-pc-close-after-save="true"></span>{% endif %}
+{% if row.error %}<div class="small m-danger mb-3">{{ row.error }}</div>{% endif %}
 
 {% if row.editable %}
   <form hx-push-url="false"
@@ -45,39 +21,23 @@
         hx-target="#pc-detail-body" hx-swap="innerHTML"
         hx-indicator="#pc-detail-saving">
     <input type="hidden" name="product_code" value="{{ row.product.code }}">
-    <label class="visually-hidden" for="pc-detail-qty">Cantidad de {{ row.product.code }}</label>
-    <p class="pc-count-coach">
-      <span class="pc-count-coach__icon" aria-hidden="true">i</span>
-      Cuenta las unidades físicas. Usa los ajustes rápidos si el producto viene por paquete; la diferencia se actualiza al instante.
-    </p>
-
-    <div class="d-grid gap-2 mb-3" style="grid-template-columns: 56px 1fr 56px;">
-      <button type="button" class="btn btn-outline-secondary fs-4 py-2" data-pc-step="-1" aria-label="Restar">&minus;</button>
+    <div class="m-pad">
+      <button type="button" class="m-pad__btn" data-pc-step="-1" aria-label="Restar">&minus;</button>
       <input type="number" step="any" min="0" name="counted_qty" id="pc-detail-qty"
-             class="form-control pc-count-pad__input {% if row.error %}is-invalid{% endif %}"
+             class="m-pad__input"
              value="{{ row.counted_qty if row.counted_qty is not none else '' }}"
-             placeholder="0" autocomplete="off" inputmode="decimal"
-             data-system-qty="{{ row.system_qty }}">
-      <button type="button" class="btn btn-outline-secondary fs-4 py-2" data-pc-step="1" aria-label="Sumar">+</button>
+             placeholder="0" autocomplete="off" inputmode="decimal" data-system-qty="{{ row.system_qty }}">
+      <button type="button" class="m-pad__btn" data-pc-step="1" aria-label="Sumar">+</button>
     </div>
-
-    <div class="pc-mult-row mb-3" role="group" aria-label="Multiplicador">
-      <button type="button" class="pc-mult-btn active" data-pc-mult="1"
-              aria-pressed="true" aria-label="Ajustar de una unidad en una unidad">&times;1</button>
-      <button type="button" class="pc-mult-btn" data-pc-mult="12"
-              aria-pressed="false" aria-label="Ajustar de doce unidades en doce unidades">&times;12</button>
-      <button type="button" class="pc-mult-btn" data-pc-mult="50"
-              aria-pressed="false" aria-label="Ajustar de cincuenta unidades en cincuenta unidades">&times;50</button>
-      <button type="button" class="pc-mult-btn" data-pc-match="1"
-              aria-label="Igualar la cantidad al inventario del sistema">= Sistema</button>
+    <div class="m-mult mb-3" role="group">
+      <button type="button" class="m-mult__btn active" data-pc-mult="1">&times;1</button>
+      <button type="button" class="m-mult__btn" data-pc-mult="12">&times;12</button>
+      <button type="button" class="m-mult__btn" data-pc-mult="50">&times;50</button>
+      <button type="button" class="m-mult__btn" data-pc-match="1">= Sist.</button>
     </div>
-    <div class="pc-mult-status mb-3" id="pc-mult-status" role="status" aria-live="polite">
-      Paso seleccionado: 1 unidad.
-    </div>
-
-    <button type="submit" class="btn btn-primary w-100 py-3 fw-semibold">
-      Guardar conteo
-      <span id="pc-detail-saving" class="htmx-indicator spinner-border spinner-border-sm ms-2" role="status" aria-label="Guardando"></span>
+    <button type="submit" class="m-btn m-btn--primary m-btn--lg w-100">
+      Guardar
+      <span id="pc-detail-saving" class="htmx-indicator spinner-border spinner-border-sm ms-1"></span>
     </button>
   </form>
 
@@ -86,13 +46,9 @@
           hx-post="{{ url_for('product_counter.free_inventory_count_delete') }}"
           hx-target="#pc-detail-body" hx-swap="innerHTML">
       <input type="hidden" name="product_code" value="{{ row.product.code }}">
-      <button type="submit" class="btn btn-link btn-sm text-danger text-decoration-none p-0"
-              onclick="return confirm('¿Quitar el conteo de este producto?');">
-        Quitar conteo
-      </button>
+      <button type="submit" class="m-btn m-btn--danger m-btn--sm" onclick="return confirm('¿Quitar este conteo?');">Quitar conteo</button>
     </form>
   {% endif %}
-
 {% else %}
-  <div class="small text-body-secondary">Solo lectura: conteo de otro usuario.</div>
+  <p class="small m-muted">Solo lectura: conteo de otro usuario.</p>
 {% endif %}

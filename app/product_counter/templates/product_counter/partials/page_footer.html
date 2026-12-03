@@ -1,40 +1,30 @@
-{# Pie compartido del módulo: depósito y período activo.
-   Requiere: period, store_label (opcional) #}
-<div class="pc-footer-bar mt-4 py-3 px-3 px-md-4 px-lg-5">
-  <span>
-    <strong>Estación de Inventario</strong> &middot; Depósito: {{ store_label or "Principal" }} &middot; {{ period.name if period else "Sin período" }}
-  </span>
-  <span class="text-uppercase" style="letter-spacing: 0.08em; font-weight: 700; font-size: 0.7rem;">
-    Toolbox Ferretería
-  </span>
-</div>
-
-{# Búsqueda instantánea: filtra mientras se escribe y sin botón "Buscar". #}
 <script>
   (() => {
-    const debounce = (callback, delay) => {
-      let timer;
-      return (...args) => {
-        clearTimeout(timer);
-        timer = setTimeout(() => callback(...args), delay);
-      };
-    };
+    document.querySelectorAll(".m-toast").forEach((t) => {
+      setTimeout(() => {
+        t.style.transition = "opacity .2s ease";
+        t.style.opacity = "0";
+        setTimeout(() => t.remove(), 220);
+      }, 5000);
+    });
 
+    const debounce = (fn, delay) => {
+      let timer;
+      return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), delay); };
+    };
     document.querySelectorAll("[data-pc-live-search]").forEach((input) => {
       const form = input.closest("form");
-      if (!form) return;
-
-      let lastValue = input.value;
-      const apply = debounce(() => {
-        if (input.value === lastValue) return;
-        lastValue = input.value;
+      if (!form || form.method.toLowerCase() !== "get") return;
+      let last = input.value;
+      const run = debounce(() => {
+        if (input.value === last) return;
+        last = input.value;
         const page = form.querySelector('input[name="page"]');
         if (page) page.remove();
         form.submit();
-      }, 450);
-
-      input.addEventListener("input", apply);
-      input.addEventListener("search", apply);
+      }, 400);
+      input.addEventListener("input", run);
+      input.addEventListener("search", run);
     });
   })();
 </script>

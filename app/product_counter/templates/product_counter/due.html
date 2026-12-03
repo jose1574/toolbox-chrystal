@@ -1,212 +1,70 @@
 {% extends "base.html" %}
-{% block title %}Productos por contar - Contador de Productos - Toolbox{% endblock %}
+{% block title %}Por contar{% endblock %}
 
 {% block page_header %}
-  {% set breadcrumb_items = [
-    {"label": "Inicio", "url": url_for("main.index")},
-    {"label": "Inventario", "url": url_for("inventory.index")},
-    {"label": "Contador de productos", "url": url_for("product_counter.panel")},
-    {"label": "Por contar", "url": None}
-  ] %}
   {% include "product_counter/partials/page_header.html" %}
 {% endblock %}
 
 {% block content %}
-<style>
-  .pc-due-main { min-width: 0; width: 100%; }
-  .pc-due-side { width: 100%; }
-  @media (min-width: 768px) {
-    .pc-due-main { width: auto; flex: 1; }
-    .pc-due-side { width: auto; }
-  }
-  .pc-item { min-height: 44px; }
-  @media (min-width: 768px) { .pc-item { min-height: 48px; } }
-</style>
+<div class="m-wrap">
+  <header class="m-head">
+    <div>
+      <h1 class="m-title">Historial y estado</h1>
+      <p class="m-sub">{{ period.name }} &middot; Frecuencia {{ frequency_label }} ({{ stats.frequency_days }}d)</p>
+    </div>
+    {% if is_supervisor %}
+      <a href="{{ url_for('product_counter.settings') }}#frequency" class="m-btn m-btn--sm">Frecuencias</a>
+    {% endif %}
+  </header>
 
-<div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
-  {# ===== Cabecera ===== #}
-  <div class="pc-hero">
-    <div class="pc-hero__main">
-      <span class="pc-hero__icon" aria-hidden="true">
-        <svg fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>
-      </span>
-      <div class="pc-hero__body">
-        <h1 class="pc-hero__title">Productos por contar</h1>
-        <p class="pc-hero__subtitle">
-          Cada producto vuelve a estar en esta lista cuando pasa su frecuencia
-          de conteo desde su último registro.
-        </p>
-      </div>
-    </div>
-    <div class="pc-hero__actions">
-      {% if is_supervisor %}
-        <a href="{{ url_for('product_counter.settings') }}#frequency" class="btn btn-outline-secondary btn-sm">
-          Cambiar frecuencia
-        </a>
-      {% endif %}
-    </div>
+  <nav class="m-tabs" role="tablist">
+    <a href="{{ url_for('product_counter.due', status='due') }}" class="m-tab is-active">Por contar</a>
+    <a href="{{ url_for('product_counter.history') }}" class="m-tab">Conteos</a>
+    <a href="{{ url_for('product_counter.history_reports') }}" class="m-tab">Reportes</a>
+  </nav>
+
+  <div class="m-filters">
+    <a class="m-filter {% if status_filter == 'due' %}is-active{% endif %}" href="{{ url_for('product_counter.due', status='due', q=search) }}">Por contar <span class="m-filter__n">{{ stats.due_total }}</span></a>
+    <a class="m-filter {% if status_filter == 'never' %}is-active{% endif %}" href="{{ url_for('product_counter.due', status='never', q=search) }}">Nunca <span class="m-filter__n">{{ stats.never }}</span></a>
+    <a class="m-filter {% if status_filter == 'soon' %}is-active{% endif %}" href="{{ url_for('product_counter.due', status='soon', q=search) }}">Cercanos <span class="m-filter__n">{{ stats.soon }}</span></a>
+    <a class="m-filter {% if status_filter == 'ok' %}is-active{% endif %}" href="{{ url_for('product_counter.due', status='ok', q=search) }}">Al día <span class="m-filter__n">{{ stats.ok }}</span></a>
+    <a class="m-filter {% if not status_filter %}is-active{% endif %}" href="{{ url_for('product_counter.due', status='', q=search) }}">Todos</a>
   </div>
 
-  {# ===== Resumen por estado ===== #}
-  <div class="pc-section-label">Resumen del estado</div>
-  <div class="row g-3 mb-3">
-    <div class="col-6 col-lg-3">
-      <div class="pc-stat pc-stat--danger">
-        <span class="pc-stat__icon" aria-hidden="true"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/></svg></span>
-        <span class="pc-stat__body">
-          <strong class="pc-stat__num">{{ stats.due_total }}</strong>
-          <span class="pc-stat__label">Por contar</span>
-        </span>
-      </div>
-    </div>
-    <div class="col-6 col-lg-3">
-      <div class="pc-stat pc-stat--warn">
-        <span class="pc-stat__icon" aria-hidden="true"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg></span>
-        <span class="pc-stat__body">
-          <strong class="pc-stat__num">{{ stats.never }}</strong>
-          <span class="pc-stat__label">Nunca contados</span>
-        </span>
-      </div>
-    </div>
-    <div class="col-6 col-lg-3">
-      <div class="pc-stat pc-stat--info">
-        <span class="pc-stat__icon" aria-hidden="true"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg></span>
-        <span class="pc-stat__body">
-          <strong class="pc-stat__num">{{ stats.soon }}</strong>
-          <span class="pc-stat__label">Cercanos ({{ due_soon_days }} días)</span>
-        </span>
-      </div>
-    </div>
-    <div class="col-6 col-lg-3">
-      <div class="pc-stat pc-stat--ok">
-        <span class="pc-stat__icon" aria-hidden="true"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></span>
-        <span class="pc-stat__body">
-          <strong class="pc-stat__num">{{ stats.ok }}</strong>
-          <span class="pc-stat__label">Al día</span>
-        </span>
-      </div>
-    </div>
-  </div>
+  <form method="get" class="mb-3">
+    <input type="hidden" name="status" value="{{ status_filter }}">
+    <input type="search" class="m-input" name="q" value="{{ search }}"
+           placeholder="Buscar producto por nombre o código..." autocomplete="off" data-pc-live-search>
+  </form>
 
-  {# ===== Filtros ===== #}
-  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
-    <form method="get" class="row g-2 align-items-end w-100">
-      <div class="col-12 col-md-4">
-        <label class="form-label small fw-semibold text-uppercase text-body-secondary" for="due-status">Estado</label>
-        <select class="form-select form-select-sm" id="due-status" name="status" onchange="this.form.submit()">
-          {% for code, label in due_filters.items() %}
-            <option value="{{ code }}" {% if status_filter == code %}selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="col-12 col-md-8">
-        <label class="form-label small fw-semibold text-uppercase text-body-secondary" for="due-search">Buscar producto</label>
-        <div class="input-group input-group-sm">
-          <input type="search" class="form-control" id="due-search" name="q" value="{{ search }}"
-                 placeholder="Buscar por nombre o código..." aria-label="Buscar producto"
-                 autocomplete="off" data-pc-live-search>
-          {% if search %}
-            <a href="{{ url_for('product_counter.due', status=status_filter) }}" class="btn btn-outline-secondary">Limpiar</a>
-          {% endif %}
-        </div>
-      </div>
-    </form>
-  </div>
-
-  {# ===== Lista ===== #}
-  <div class="pc-section-label">Lista de conteo</div>
-  <div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center small flex-wrap gap-2">
-      <span>
-        {{ stats.total }} producto(s) ·
-        Frecuencia global <strong>{{ frequency_label }} ({{ stats.frequency_days }} días)</strong>
-        {% if stats.has_overrides %}
-          &middot;
-          <span class="pc-pill pc-pill--info">
-            {{ stats.dept_overrides }} depto · {{ stats.product_overrides }} producto(s) con excepción
-          </span>
-        {% endif %}
-      </span>
-      <span class="text-body-secondary">Toca “Contar ya” para abrir el producto</span>
-    </div>
-    <ul class="list-group list-group-flush">
+  <div class="m-box">
+    <ul class="m-list">
       {% for row in rows %}
-        <li class="list-group-item border-0 border-bottom px-0 py-0">
-          <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center gap-2 px-3 py-2 pc-item">
-            <div class="pc-due-main d-flex flex-column">
-              <span class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="pc-item-name text-truncate">{{ row.description }}</span>
-                <span class="pc-code">{{ row.code }}</span>
-                <span class="pc-pill pc-pill--steel"
-                      title="Frecuencia de reconteo aplicada ({{ row.frequency_days }} días)">
-                  {{ row.frequency_label }}
-                </span>
-                {% if row.override == "product" %}
-                  <span class="pc-pill pc-pill--signal" title="Excepción por producto">Excepción producto</span>
-                {% elif row.override == "department" %}
-                  <span class="pc-pill pc-pill--info" title="Excepción por departamento">Excepción depto</span>
-                {% endif %}
-                {% if row.status == "never" %}
-                  <span class="pc-pill pc-pill--warn">Nunca contado</span>
-                {% elif row.status == "overdue" %}
-                  <span class="pc-pill pc-pill--danger">Vencido</span>
-                {% elif row.status == "soon" %}
-                  <span class="pc-pill pc-pill--info">Por vencer</span>
-                {% else %}
-                  <span class="pc-pill pc-pill--ok">Al día</span>
-                {% endif %}
-              </span>
-              <span class="small text-truncate" style="color: var(--pc-muted);">
-                {% if row.last_count %}
-                  Último conteo: {{ row.last_count.strftime("%d/%m/%Y") }}
-                  &middot; Vence: {{ row.due_date.strftime("%d/%m/%Y") }}
-                {% else %}
-                  Sin conteos registrados &middot; Vence: inmediato
-                {% endif %}
-              </span>
-            </div>
-            <div class="d-flex align-items-center gap-2 pc-due-side flex-wrap">
-              {% if row.status == "never" %}
-                <span class="small fw-semibold" style="color: var(--pc-warn);">Sin conteos previos</span>
-              {% elif row.days_left < 0 %}
-                <span class="small fw-semibold" style="color: var(--pc-danger);">Vencido hace {{ row.days_left|abs }} día(s)</span>
-              {% elif row.days_left <= 7 %}
-                <span class="small fw-semibold" style="color: var(--pc-info);">Vence en {{ row.days_left }} día(s)</span>
-              {% else %}
-                <span class="small" style="color: var(--pc-muted);">Vence en {{ row.days_left }} días</span>
-              {% endif %}
-              <a href="{{ url_for('product_counter.due_count', product_code=row.code) }}"
-                 class="btn btn-primary btn-sm text-nowrap">
-                Contar ya
-              </a>
+        <li class="m-row">
+          <div class="m-row__main">
+            <div class="m-row__title text-truncate">{{ row.description }}</div>
+            <div class="m-row__meta">
+              <span class="m-mono">{{ row.code }}</span>
+              <span>&middot;</span>
+              {% if row.status == "never" %}<span class="m-status m-status--warn">Nunca contado</span>
+              {% elif row.status == "overdue" %}<span class="m-status m-status--danger">Vencido {{ row.days_left|abs }}d</span>
+              {% elif row.status == "soon" %}<span class="m-status m-status--info">Vence en {{ row.days_left }}d</span>
+              {% else %}<span class="m-status m-status--ok">Al día</span>{% endif %}
+              {% if row.last_count %}<span>&middot; {{ row.last_count.strftime("%d/%m/%Y") }}</span>{% endif %}
             </div>
           </div>
+          <a href="{{ url_for('product_counter.due_count', product_code=row.code) }}" class="m-btn m-btn--primary m-btn--sm">Contar ya</a>
         </li>
       {% else %}
-        <li class="list-group-item border-0 text-center py-5">
-          <h5 class="fw-semibold">Sin productos</h5>
-          <p class="mb-0" style="color: var(--pc-muted);">
-            {% if search %}
-              Ningún producto coincide con "{{ search }}".
-            {% else %}
-              No hay productos en este estado de conteo.
-            {% endif %}
-          </p>
-        </li>
+        <li class="m-empty">Sin productos en este estado.</li>
       {% endfor %}
     </ul>
     {% if stats.pages > 1 %}
-      <div class="card-footer d-flex justify-content-between align-items-center small">
-        <span style="color: var(--pc-muted);">Página {{ stats.page }} de {{ stats.pages }}</span>
-        <div class="btn-group btn-group-sm">
-          {% if stats.page > 1 %}
-            <a class="btn btn-outline-secondary"
-               href="{{ url_for('product_counter.due', status=status_filter, q=search, page=stats.page - 1) }}">Anterior</a>
-          {% endif %}
-          {% if stats.page < stats.pages %}
-            <a class="btn btn-outline-secondary"
-               href="{{ url_for('product_counter.due', status=status_filter, q=search, page=stats.page + 1) }}">Siguiente</a>
-          {% endif %}
+      <div class="m-box__foot">
+        <span class="m-mono">{{ stats.page }} / {{ stats.pages }}</span>
+        <div class="d-flex gap-2">
+          {% if stats.page > 1 %}<a class="m-btn m-btn--sm" href="{{ url_for('product_counter.due', status=status_filter, q=search, page=stats.page - 1) }}">Anterior</a>{% endif %}
+          {% if stats.page < stats.pages %}<a class="m-btn m-btn--sm" href="{{ url_for('product_counter.due', status=status_filter, q=search, page=stats.page + 1) }}">Siguiente</a>{% endif %}
         </div>
       </div>
     {% endif %}

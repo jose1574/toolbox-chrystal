@@ -1,251 +1,168 @@
 {% extends "base.html" %}
-{% block title %}Inventario libre - Contador de Productos - Toolbox{% endblock %}
+{% block title %}Conteo libre{% endblock %}
 
 {% block page_header %}
-  {% set breadcrumb_items = [
-    {"label": "Inicio", "url": url_for("main.index")},
-    {"label": "Inventario", "url": url_for("inventory.index")},
-    {"label": "Contador de productos", "url": url_for("product_counter.panel")},
-    {"label": "Inventario libre", "url": None}
-  ] %}
   {% include "product_counter/partials/page_header.html" %}
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-5">
-  <div class="pc-hero">
-    <div class="pc-hero__main">
-      <div class="pc-hero__body">
-        <div class="small text-body-secondary mb-1">
-          {{ store.code }} &mdash; {{ store.description }} &middot; {{ period.name }}
-        </div>
-        <h1 class="pc-hero__title">Conteo en pasillo</h1>
-      </div>
+<div class="m-wrap">
+  <header class="m-head">
+    <div>
+      <h1 class="m-title">Conteo libre</h1>
+      <p class="m-sub">{{ store.code }} — {{ store.description }} &middot; {{ current_user.description or current_user.code }}</p>
     </div>
-    <div class="pc-hero__actions">
-      <a href="{{ url_for('product_counter.free_inventory_change_store') }}" class="btn btn-outline-secondary btn-sm">
-        Depósito
-      </a>
-      <a href="{{ url_for('product_counter.free_inventory_summary') }}" class="btn btn-primary btn-sm">
-        Enviar {% if draft_count %}({{ draft_count }}){% endif %}
+    <div class="m-actions">
+      <a href="{{ url_for('product_counter.free_inventory_change_store') }}" class="m-btn m-btn--sm">Depósito</a>
+      <a href="{{ url_for('product_counter.free_inventory_summary') }}" class="m-btn m-btn--primary m-btn--sm">
+        Enviar{% if draft_count %} ({{ draft_count }}){% endif %}
       </a>
     </div>
-  </div>
+  </header>
 
-  <div class="pc-mobile-guide" aria-label="Cómo registrar un conteo">
-    <div class="pc-mobile-guide__step">
-      <span class="pc-mobile-guide__number">1</span>
-      <span><strong>Busca</strong><small>por código o nombre</small></span>
+  <form method="get" class="row g-2 mb-3">
+    <div class="col-12 col-md-4">
+      <input type="search" class="m-input" name="q" value="{{ query_args.q }}"
+             placeholder="Buscar producto..." autocomplete="off" data-pc-live-search>
     </div>
-    <div class="pc-mobile-guide__step">
-      <span class="pc-mobile-guide__number">2</span>
-      <span><strong>Abre</strong><small>el producto del pasillo</small></span>
+    <div class="col-6 col-md-3">
+      <select class="m-select" name="department" aria-label="Departamento" onchange="this.form.submit()">
+        <option value="">Todos los departamentos</option>
+        {% for d in departments %}
+          <option value="{{ d.code }}" {% if query_args.department == d.code %}selected{% endif %}>{{ d.description }}</option>
+        {% endfor %}
+      </select>
     </div>
-    <div class="pc-mobile-guide__step">
-      <span class="pc-mobile-guide__number">3</span>
-      <span><strong>Cuenta</strong><small>y guarda la cantidad</small></span>
+    <div class="col-6 col-md-2">
+      <select class="m-select" name="status" aria-label="Estado" onchange="this.form.submit()">
+        <option value="all" {% if query_args.status == 'all' %}selected{% endif %}>Todos</option>
+        <option value="pending" {% if query_args.status == 'pending' %}selected{% endif %}>Pendientes</option>
+        <option value="counted" {% if query_args.status == 'counted' %}selected{% endif %}>Contados</option>
+      </select>
     </div>
-  </div>
-
-  {# Buscador y filtros compactos optimizados para celular #}
-  <form method="get" class="pc-free-filters mb-3">
-    <div class="input-group mb-2">
-      <input type="search" class="form-control" id="f-q" name="q"
-             value="{{ query_args.q }}" placeholder="Buscar código o nombre..." aria-label="Buscar producto por código o nombre"
-             autocomplete="off" data-pc-live-search>
-    </div>
-    <div class="row g-2">
-      <div class="col-6 col-md-4">
-        <label class="visually-hidden" for="f-dept">Filtrar por pasillo o departamento</label>
-        <select class="form-select form-select-sm" id="f-dept" name="department" aria-label="Filtrar por pasillo o departamento" onchange="this.form.submit()">
-          <option value="">Todos los pasillos</option>
-          {% for d in departments %}
-            <option value="{{ d.code }}" {% if query_args.department == d.code %}selected{% endif %}>
-              {{ d.description }}
-            </option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="col-6 col-md-4">
-        <label class="visually-hidden" for="f-status">Filtrar por estado del conteo</label>
-        <select class="form-select form-select-sm" id="f-status" name="status" aria-label="Filtrar por estado del conteo" onchange="this.form.submit()">
-          <option value="all" {% if query_args.status == 'all' %}selected{% endif %}>Estado: Todos</option>
-          <option value="pending" {% if query_args.status == 'pending' %}selected{% endif %}>Pendientes</option>
-          <option value="counted" {% if query_args.status == 'counted' %}selected{% endif %}>Contados</option>
-        </select>
-      </div>
-      <div class="col-12 col-md-4">
-        <label class="visually-hidden" for="f-user">Ver conteos de</label>
-        <select class="form-select form-select-sm" id="f-user" name="user" aria-label="Ver conteos de" onchange="this.form.submit()">
-          {% for u in count_users %}
-            <option value="{{ u.code }}" {% if view_user == u.code %}selected{% endif %}>
-              {{ u.code }} — {{ u.description }}
-            </option>
-          {% endfor %}
-        </select>
-      </div>
+    <div class="col-12 col-md-3">
+      <select class="m-select" name="user" aria-label="Usuario" onchange="this.form.submit()">
+        <option value="{{ current_user.code }}" {% if view_user == current_user.code %}selected{% endif %}>Mis conteos</option>
+        <option value="all" {% if view_user == 'all' %}selected{% endif %}>Todos los usuarios</option>
+        {% for u in count_users %}
+          {% if u.code != current_user.code %}
+            <option value="{{ u.code }}" {% if view_user == u.code %}selected{% endif %}>{{ u.description or u.code }}</option>
+          {% endif %}
+        {% endfor %}
+      </select>
     </div>
   </form>
 
-  <div class="pc-list-caption">
-    <span class="pc-list-caption__count">{{ pagination.total }} productos</span>
-    <span>Selecciona un producto para registrar o revisar su conteo.</span>
-  </div>
-
-  {# Lista limpia optimizada para toque de pulgar #}
-  <div class="card">
-    <ul class="list-group list-group-flush">
+  <div class="m-box">
+    <div class="m-box__bar">
+      <span class="m-mono">{{ pagination.total }} producto(s)</span>
+      <span>{{ store.description }}</span>
+    </div>
+    <ul class="m-list">
       {% for row in rows %}
         {% include "product_counter/partials/free_item.html" %}
       {% else %}
-        <li class="list-group-item border-0 text-center text-body-secondary py-5">
-          No hay productos para los filtros seleccionados.
-        </li>
+        <li class="m-empty">Sin productos para los filtros actuales.</li>
       {% endfor %}
     </ul>
     {% if pagination.pages > 1 %}
-      <div class="card-footer d-flex justify-content-between align-items-center small">
-        <span class="text-body-secondary">Pág. {{ pagination.page }}/{{ pagination.pages }}</span>
-        <div class="btn-group btn-group-sm">
-          {% if pagination.has_prev %}
-            <a class="btn btn-outline-secondary"
-               href="{{ url_for('product_counter.free_inventory', page=pagination.prev_num, **query_args) }}">Anterior</a>
-          {% endif %}
-          {% if pagination.has_next %}
-            <a class="btn btn-outline-secondary"
-               href="{{ url_for('product_counter.free_inventory', page=pagination.next_num, **query_args) }}">Siguiente</a>
-          {% endif %}
+      <div class="m-box__foot">
+        <span class="m-mono">{{ pagination.page }} / {{ pagination.pages }}</span>
+        <div class="d-flex gap-2">
+          {% if pagination.has_prev %}<a class="m-btn m-btn--sm" href="{{ url_for('product_counter.free_inventory', page=pagination.prev_num, **query_args) }}">Anterior</a>{% endif %}
+          {% if pagination.has_next %}<a class="m-btn m-btn--sm" href="{{ url_for('product_counter.free_inventory', page=pagination.next_num, **query_args) }}">Siguiente</a>{% endif %}
         </div>
       </div>
     {% endif %}
   </div>
 </div>
 
-{% if open_product %}
-  <script>
-    (() => {
-      const openRequestedProduct = () => {
-        const code = {{ open_product|tojson }};
-        const button = [...document.querySelectorAll("[data-product-code]")]
-          .find((item) => item.dataset.productCode === code);
-        if (button) button.click();
-      };
-      if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", openRequestedProduct, { once: true });
-      } else {
-        openRequestedProduct();
-      }
-    })();
-  </script>
-{% endif %}
-
-{# Bottom Sheet táctil en celular / Modal limpio en tablet #}
-<div class="modal fade pc-bottom-sheet" id="pc-detail-modal" tabindex="-1" aria-labelledby="pc-detail-title" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+{# Slide-Over minimalista #}
+<div class="modal fade m-sheet" id="pc-detail-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable">
     <div class="modal-content">
-      <div class="modal-header py-2">
-        <h2 class="modal-title small fw-semibold text-body-secondary mb-0" id="pc-detail-title">Registrar conteo</h2>
+      <div class="modal-header">
+        <span class="small m-muted">{{ store.code }} — {{ store.description }}</span>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
       <div class="modal-body" id="pc-detail-body"
            hx-on::after-swap="bootstrap.Modal.getOrCreateInstance(document.getElementById('pc-detail-modal')).show()">
-        <div class="text-center text-body-secondary py-4">Cargando...</div>
+        <div class="m-empty">Cargando...</div>
       </div>
     </div>
   </div>
 </div>
 
+{% if open_product %}
+  <script>
+    (() => {
+      const openDirect = async () => {
+        const panel = document.getElementById("pc-detail-body");
+        const modalEl = document.getElementById("pc-detail-modal");
+        if (!panel || !modalEl) return;
+        const url = {{ url_for('product_counter.free_inventory_product', product_code=open_product, user=view_user)|tojson }};
+        try {
+          if (window.htmx) htmx.ajax("GET", url, { target: "#pc-detail-body", swap: "innerHTML" });
+          else {
+            const r = await fetch(url);
+            if (r.ok) { panel.innerHTML = await r.text(); bootstrap.Modal.getOrCreateInstance(modalEl).show(); }
+          }
+        } catch (err) { console.error(err); }
+      };
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", openDirect, { once: true });
+      else openDirect();
+    })();
+  </script>
+{% endif %}
+
 <script>
   (() => {
     const panel = document.getElementById("pc-detail-body");
-    const modalElement = document.getElementById("pc-detail-modal");
-    if (!panel || !modalElement) return;
+    const modalEl = document.getElementById("pc-detail-modal");
+    if (!panel || !modalEl) return;
+    let mult = 1;
 
-    let multiplier = 1;
-
-    const updateDifference = (input) => {
-      const liveDiff = panel.querySelector("#pc-live-diff");
-      if (!liveDiff) return;
-
-      const raw = input.value.trim();
-      if (raw === "" || !Number.isFinite(Number(raw))) {
-        liveDiff.textContent = "Pendiente";
-        liveDiff.className = "pc-num fw-semibold text-body-secondary";
-        return;
-      }
-
-      const difference = Math.max(0, Number(raw)) - Number(input.dataset.systemQty || 0);
-      const result = document.createElement("span");
-      result.className = "pc-live-state";
-
-      if (difference > 0.0001) {
-        result.classList.add("pc-live-state--ok");
-        result.textContent = `+${difference.toFixed(2)} Sobrante`;
-      } else if (difference < -0.0001) {
-        result.classList.add("pc-live-state--danger");
-        result.textContent = `${difference.toFixed(2)} Faltante`;
-      } else {
-        result.classList.add("pc-live-state--ok");
-        result.textContent = "Exacto";
-      }
-
-      liveDiff.replaceChildren(result);
-      liveDiff.className = "pc-num fw-semibold";
+    const updateDiff = (inp) => {
+      const live = panel.querySelector("#pc-live-diff");
+      if (!live) return;
+      const v = inp.value.trim();
+      if (!v || !Number.isFinite(Number(v))) { live.textContent = "—"; live.className = "m-mono m-faint"; return; }
+      const d = Math.max(0, Number(v)) - Number(inp.dataset.systemQty || 0);
+      if (d > .0001) { live.className = "m-mono m-ok"; live.textContent = `+${d.toFixed(2)}`; }
+      else if (d < -.0001) { live.className = "m-mono m-danger"; live.textContent = d.toFixed(2); }
+      else { live.className = "m-mono m-ok"; live.textContent = "Exacto"; }
     };
 
-    panel.addEventListener("input", (event) => {
-      const input = event.target.closest("#pc-detail-qty");
-      if (input) updateDifference(input);
-    });
-
-    panel.addEventListener("click", (event) => {
-      const multiplierButton = event.target.closest("[data-pc-mult]");
-      if (multiplierButton) {
-        multiplier = Number(multiplierButton.dataset.pcMult) || 1;
-        panel.querySelectorAll("[data-pc-mult]").forEach((button) => {
-          const selected = button === multiplierButton;
-          button.classList.toggle("active", selected);
-          button.setAttribute("aria-pressed", String(selected));
-        });
-        const status = panel.querySelector("#pc-mult-status");
-        if (status) {
-          status.textContent = `Cada toque de + o − ajusta ${multiplier} ${multiplier === 1 ? "unidad" : "unidades"}.`;
-        }
+    panel.addEventListener("input", (e) => { const inp = e.target.closest("#pc-detail-qty"); if (inp) updateDiff(inp); });
+    panel.addEventListener("click", (e) => {
+      const mb = e.target.closest("[data-pc-mult]");
+      if (mb) {
+        mult = Number(mb.dataset.pcMult) || 1;
+        panel.querySelectorAll("[data-pc-mult]").forEach((b) => b.classList.toggle("active", b === mb));
         return;
       }
-
-      const input = panel.querySelector("#pc-detail-qty");
-      if (!input) return;
-
-      const stepButton = event.target.closest("[data-pc-step]");
-      if (stepButton) {
-        const current = Number(input.value) || 0;
-        const step = Number(stepButton.dataset.pcStep) || 0;
-        const next = Math.max(0, current + step * multiplier);
-        input.value = Number.isInteger(next) ? String(next) : next.toFixed(2);
-        updateDifference(input);
-        input.focus({ preventScroll: true });
-        return;
+      const inp = panel.querySelector("#pc-detail-qty");
+      if (!inp) return;
+      const sb = e.target.closest("[data-pc-step]");
+      if (sb) {
+        const next = Math.max(0, (Number(inp.value) || 0) + (Number(sb.dataset.pcStep) || 0) * mult);
+        inp.value = Number.isInteger(next) ? String(next) : next.toFixed(2);
+        updateDiff(inp); inp.focus({ preventScroll: true }); return;
       }
-
-      const matchButton = event.target.closest("[data-pc-match]");
-      if (matchButton) {
-        const systemQuantity = Number(input.dataset.systemQty) || 0;
-        input.value = Number.isInteger(systemQuantity) ? String(systemQuantity) : systemQuantity.toFixed(2);
-        updateDifference(input);
-        input.focus({ preventScroll: true });
+      if (e.target.closest("[data-pc-match]")) {
+        const sys = Number(inp.dataset.systemQty) || 0;
+        inp.value = Number.isInteger(sys) ? String(sys) : sys.toFixed(2);
+        updateDiff(inp); inp.focus({ preventScroll: true });
       }
     });
 
-    document.body.addEventListener("htmx:afterSwap", (event) => {
-      if (event.detail.target === panel && panel.querySelector("[data-pc-close-after-save]")) {
-        bootstrap.Modal.getOrCreateInstance(modalElement).hide();
+    document.body.addEventListener("htmx:afterSwap", (e) => {
+      if (e.detail.target === panel && panel.querySelector("[data-pc-close-after-save]")) {
+        bootstrap.Modal.getOrCreateInstance(modalEl).hide();
       }
     });
   })();
 </script>
 {% endblock %}
 
-{% block page_footer %}
-  {% include "product_counter/partials/page_footer.html" %}
-{% endblock %}
+{% block page_footer %}{% include "product_counter/partials/page_footer.html" %}{% endblock %}

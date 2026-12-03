@@ -1,69 +1,40 @@
 {% extends "base.html" %}
-{% block title %}Recontar producto - Contador de Productos - Toolbox{% endblock %}
+{% block title %}Reconteo oficial{% endblock %}
+
 {% block page_header %}
-  {% set breadcrumb_items = [
-    {"label": "Inicio", "url": url_for("main.index")},
-    {"label": "Inventario", "url": url_for("inventory.index")},
-    {"label": "Contador de productos", "url": url_for("product_counter.panel")},
-    {"label": "Historial de órdenes", "url": url_for("product_counter.order_history")},
-    {"label": "Recontar conflicto", "url": None}
-  ] %}
+  {% set narrow_top = true %}
   {% include "product_counter/partials/page_header.html" %}
 {% endblock %}
+
 {% block content %}
-<div class="container-fluid px-3 px-md-4 px-lg-5 pt-2 pb-4">
-  <div class="mb-3">
-    <h1 class="h3 fw-semibold mb-1">Resolver conflicto</h1>
-    <p class="text-body-secondary mb-0">Un nuevo conteo oficial es necesario para continuar.</p>
-  </div>
-
-  <div class="alert alert-warning border-warning-subtle">
-    <div class="fw-semibold">Conflicto de conteo · Aprobación bloqueada</div>
-    <div class="small">{{ order.code }} · {{ order.name }} · Dos conteos distintos para el mismo producto.</div>
-  </div>
-
-  <div class="card border-secondary-subtle bg-body shadow-sm mb-3">
-    <div class="card-body">
-      <h2 class="h5 fw-semibold mb-1">{{ product.description if product else conflict.product_code }} · Código {{ conflict.product_code }}</h2>
-      <div class="small text-body-secondary">{{ unit }} · Existencias en Chyrstal: {{ "%.2f"|format(system_qty) }} {{ unit }} · Depósito {{ order.store_code }}</div>
+<div class="m-wrap--narrow">
+  <header class="m-head">
+    <div>
+      <h1 class="m-title">{{ product.description if product else conflict.product_code }}</h1>
+      <p class="m-sub"><span class="m-mono">{{ conflict.product_code }}</span> &middot; {{ order.code }} &middot; Depósito {{ order.store_code }}</p>
     </div>
-  </div>
+  </header>
 
-  <div class="row g-3 mb-3">
-    {% for number, count, user in [(1, first_count, first_user), (2, second_count, second_user)] %}
-      <div class="col-12 col-md-6">
-        <div class="card h-100 border-secondary-subtle bg-body shadow-sm">
-          <div class="card-body">
-            <div class="small text-body-secondary">Conteo {{ number }} · {{ user.description if user else count.user_code }}</div>
-            <div class="h3 fw-semibold mb-1">{{ "%.2f"|format(count.counted_qty) }} {{ unit }}</div>
-            <div class="small text-body-secondary">{{ count.count_date.strftime("%d %b · %H:%M") }}</div>
-          </div>
-        </div>
-      </div>
-    {% endfor %}
+  <div class="m-metrics">
+    <span><strong>{{ "%.2f"|format(first_count.counted_qty) }}</strong> #1 {{ first_user.description if first_user else first_count.user_code }}</span>
+    <span><strong>{{ "%.2f"|format(second_count.counted_qty) }}</strong> #2 {{ second_user.description if second_user else second_count.user_code }}</span>
+    <span><strong>{{ "%.2f"|format(system_qty) }}</strong> sistema</span>
   </div>
 
   {% if is_open %}
     <form method="post" action="{{ url_for('product_counter.conflict_recount', conflict_id=conflict.id) }}">
-      <div class="card border-secondary-subtle bg-body shadow-sm mb-3">
-        <div class="card-body">
-          <label class="form-label fw-semibold" for="resolved-qty">Cantidad del reconteo</label>
-          <input class="form-control form-control-lg" type="number" step="any" min="0"
-                 id="resolved-qty" name="resolved_qty" inputmode="decimal" required autofocus
-                 placeholder="Introduce la cantidad física en {{ unit }}">
-          <div class="form-text">Al confirmar, esta cantidad será oficial. Los conteos anteriores se conservarán en el historial.</div>
-        </div>
-      </div>
-      <div class="alert alert-warning small">Las operaciones no se procesan mientras exista un conflicto sin resolver. El reporte solo se genera al completar y enviar la orden.</div>
-      <div class="d-flex justify-content-end gap-2 flex-wrap mt-4">
-        <a href="{{ url_for('product_counter.order_detail', order_id=order.id) }}" class="btn btn-outline-secondary">Volver a la orden</a>
-        <button type="submit" class="btn btn-primary" onclick="return confirm('¿Confirmas el nuevo conteo oficial?');">Confirmar reconteo</button>
+      <label class="small m-muted d-block mb-1" for="resolved-qty">Cantidad oficial ({{ unit }})</label>
+      <input class="m-underline-input m-mono mb-4" type="number" step="any" min="0"
+             id="resolved-qty" name="resolved_qty" inputmode="decimal" required autofocus placeholder="0.00">
+      <div class="d-flex justify-content-end gap-2">
+        <a href="{{ url_for('product_counter.conflicts') }}" class="m-btn m-btn--text">Cancelar</a>
+        <button type="submit" class="m-btn m-btn--primary" onclick="return confirm('¿Confirmar cantidad oficial?');">Confirmar</button>
       </div>
     </form>
   {% else %}
-    <div class="alert alert-success">Conflicto resuelto con cantidad oficial {{ "%.2f"|format(conflict.resolved_qty) }} {{ unit }}.</div>
-    <a href="{{ url_for('product_counter.order_detail', order_id=order.id) }}" class="btn btn-outline-secondary">Volver a la orden</a>
+    <div class="m-note">Resuelto con cantidad oficial <strong class="m-mono m-ok">{{ "%.2f"|format(conflict.resolved_qty) }} {{ unit }}</strong>.</div>
   {% endif %}
 </div>
 {% endblock %}
+
 {% block page_footer %}{% include "product_counter/partials/page_footer.html" %}{% endblock %}
