@@ -6,88 +6,125 @@
 {% endblock %}
 
 {% block content %}
-<div class="m-wrap">
-  <header class="m-head">
-    <div>
-      <h1 class="m-title">Conteo libre</h1>
-      <p class="m-sub">{{ store.code }} — {{ store.description }} &middot; {{ current_user.description or current_user.code }}</p>
+{% set active_extra_filters = (1 if query_args.department else 0) + (1 if view_user != current_user.code else 0) %}
+
+<div class="mf-shell" style="padding-bottom: calc(var(--mf-tabbar-h) + 5.25rem + env(safe-area-inset-bottom));">
+  <header class="mf-head">
+    <div class="min-w-0">
+      <h1 class="mf-title">Conteo libre</h1>
+      <p class="mf-sub">{{ store.code }} — {{ store.description }} &middot; {{ current_user.description or current_user.code }}</p>
     </div>
-    <div class="m-actions">
-      <a href="{{ url_for('product_counter.free_inventory_change_store') }}" class="m-btn m-btn--sm">Depósito</a>
-      <a href="{{ url_for('product_counter.free_inventory_summary') }}" class="m-btn m-btn--primary m-btn--sm">
-        Enviar{% if draft_count %} ({{ draft_count }}){% endif %}
-      </a>
-    </div>
+    <a href="{{ url_for('product_counter.free_inventory_change_store') }}" class="mf-btn mf-btn--soft mf-btn--sm">
+      Cambiar depósito
+    </a>
   </header>
 
-  <form method="get" class="row g-2 mb-3">
-    <div class="col-12 col-md-4">
-      <input type="search" class="m-input" name="q" value="{{ query_args.q }}"
-             placeholder="Buscar producto..." autocomplete="off" data-pc-live-search>
-    </div>
-    <div class="col-6 col-md-3">
-      <select class="m-select" name="department" aria-label="Departamento" onchange="this.form.submit()">
-        <option value="">Todos los departamentos</option>
-        {% for d in departments %}
-          <option value="{{ d.code }}" {% if query_args.department == d.code %}selected{% endif %}>{{ d.description }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-6 col-md-2">
-      <select class="m-select" name="status" aria-label="Estado" onchange="this.form.submit()">
-        <option value="all" {% if query_args.status == 'all' %}selected{% endif %}>Todos</option>
-        <option value="pending" {% if query_args.status == 'pending' %}selected{% endif %}>Pendientes</option>
-        <option value="counted" {% if query_args.status == 'counted' %}selected{% endif %}>Contados</option>
-      </select>
-    </div>
-    <div class="col-12 col-md-3">
-      <select class="m-select" name="user" aria-label="Usuario" onchange="this.form.submit()">
-        <option value="{{ current_user.code }}" {% if view_user == current_user.code %}selected{% endif %}>Mis conteos</option>
-        <option value="all" {% if view_user == 'all' %}selected{% endif %}>Todos los usuarios</option>
-        {% for u in count_users %}
-          {% if u.code != current_user.code %}
-            <option value="{{ u.code }}" {% if view_user == u.code %}selected{% endif %}>{{ u.description or u.code }}</option>
-          {% endif %}
-        {% endfor %}
-      </select>
-    </div>
-  </form>
+  {# Buscador HTMX sin recargar página + cámara + Bottom Sheet de filtros #}
+  {# El <form> va por fuera de .mf-searchbar: esa barra es sticky con #}
+  {# z-index 15 y crea un contexto de apilamiento. Con el sheet dentro, su #}
+  {# z-index 1055 quedaba por debajo del .modal-backdrop (1050) del body y #}
+  {# el fondo se comía todos los clics del sheet (filtros "pegados"). #}
+  <form id="fi-filter-form" method="get" action="{{ url_for('product_counter.free_inventory') }}">
+    <div class="mf-searchbar">
+      <input type="hidden" name="status" id="fi-status-input" value="{{ query_args.status }}">
+      <div class="mf-search-row">
+        <div class="mf-search-box">
+          <svg class="mf-search-box__ico" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
+          <input type="search" class="mf-input" id="f-q" name="q" value="{{ query_args.q }}"
+                 placeholder="Código, nombre o referencia..." autocomplete="off"
+                 hx-get="{{ url_for('product_counter.free_inventory', partial=1) }}"
+                 hx-trigger="input changed delay:240ms, search"
+                 hx-include="#fi-filter-form"
+                 hx-target="#free-list-container" hx-swap="innerHTML">
+          <button type="button" class="mf-scan-btn" data-mf-scan-target="#f-q" aria-label="Escanear código">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7V5a1 1 0 011-1h2M20 7V5a1 1 0 00-1-1h-2M4 17v2a1 1 0 001 1h2M20 17v2a1 1 0 01-1 1h-2M7 8v8M11 8v8M15 8v8M17 8v8"/></svg>
+          </button>
+        </div>
 
-  <div class="m-box">
-    <div class="m-box__bar">
-      <span class="m-mono">{{ pagination.total }} producto(s)</span>
-      <span>{{ store.description }}</span>
+        <button type="button" class="mf-filter-trigger" data-bs-toggle="modal" data-bs-target="#fi-filter-sheet">
+          <span>Filtros</span>
+          {% if active_extra_filters %}<span class="mf-filter-trigger__dot">{{ active_extra_filters }}</span>{% endif %}
+        </button>
+      </div>
+
+      <div class="mf-chips">
+        <a class="mf-chip {% if query_args.status == 'all' %}is-active{% endif %}"
+           href="{{ url_for('product_counter.free_inventory', status='all', department=query_args.department, user=view_user, q=query_args.q) }}">Todos</a>
+        <a class="mf-chip {% if query_args.status == 'pending' %}is-active{% endif %}"
+           href="{{ url_for('product_counter.free_inventory', status='pending', department=query_args.department, user=view_user, q=query_args.q) }}">Pendientes</a>
+        <a class="mf-chip {% if query_args.status == 'counted' %}is-active{% endif %}"
+           href="{{ url_for('product_counter.free_inventory', status='counted', department=query_args.department, user=view_user, q=query_args.q) }}">Contados</a>
+      </div>
     </div>
-    <ul class="m-list">
-      {% for row in rows %}
-        {% include "product_counter/partials/free_item.html" %}
-      {% else %}
-        <li class="m-empty">Sin productos para los filtros actuales.</li>
-      {% endfor %}
-    </ul>
-    {% if pagination.pages > 1 %}
-      <div class="m-box__foot">
-        <span class="m-mono">{{ pagination.page }} / {{ pagination.pages }}</span>
-        <div class="d-flex gap-2">
-          {% if pagination.has_prev %}<a class="m-btn m-btn--sm" href="{{ url_for('product_counter.free_inventory', page=pagination.prev_num, **query_args) }}">Anterior</a>{% endif %}
-          {% if pagination.has_next %}<a class="m-btn m-btn--sm" href="{{ url_for('product_counter.free_inventory', page=pagination.next_num, **query_args) }}">Siguiente</a>{% endif %}
+
+      {# Bottom Sheet de filtros secundarios (Departamento + Usuario) #}
+      {# Queda fuera de .mf-searchbar para escapar de su contexto de #}
+      {# apilamiento y recibir los clics por encima del backdrop. #}
+      <div class="modal fade mf-sheet" id="fi-filter-sheet" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <span class="fw-semibold">Filtros de conteo libre</span>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body d-flex flex-column gap-3">
+              <div>
+                <label class="small mf-muted d-block mb-1" for="f-dept">Departamento</label>
+                <select class="mf-select" id="f-dept" name="department">
+                  <option value="">Todos los departamentos</option>
+                  {% for d in departments %}
+                    <option value="{{ d.code }}" {% if query_args.department == d.code %}selected{% endif %}>{{ d.description }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div>
+                <label class="small mf-muted d-block mb-1" for="f-user">Conteos de</label>
+                <select class="mf-select" id="f-user" name="user">
+                  <option value="{{ current_user.code }}" {% if view_user == current_user.code %}selected{% endif %}>Mis conteos ({{ current_user.code }})</option>
+                  <option value="all" {% if view_user == 'all' %}selected{% endif %}>Todos los usuarios</option>
+                  {% for u in count_users %}
+                    {% if u.code != current_user.code %}
+                      <option value="{{ u.code }}" {% if view_user == u.code %}selected{% endif %}>{{ u.description or u.code }} ({{ u.code }})</option>
+                    {% endif %}
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="d-flex gap-2 mt-1">
+                <a href="{{ url_for('product_counter.free_inventory') }}" class="mf-btn mf-btn--soft">Limpiar</a>
+                <button type="submit" class="mf-btn mf-btn--primary mf-btn--lg flex-grow-1">Aplicar filtros</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-    {% endif %}
+  </form>
+
+  <div id="free-list-container">
+    {% include "product_counter/partials/free_list.html" %}
   </div>
 </div>
 
-{# Slide-Over minimalista #}
-<div class="modal fade m-sheet" id="pc-detail-modal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-scrollable">
+{# Barra fija en zona del pulgar para enviar reporte de conteo libre #}
+<div class="mf-action-dock mf-action-dock--wide mf-action-dock--above-tabs">
+  <div class="mf-action-dock__inner">
+    <span class="small mf-muted">Depósito <strong class="text-body">{{ store.code }}</strong></span>
+    <a href="{{ url_for('product_counter.free_inventory_summary') }}" id="pc-free-send-btn" class="mf-btn mf-btn--primary">
+      Enviar reporte{% if draft_count %} (<span class="mf-mono">{{ draft_count }}</span>){% endif %}
+    </a>
+  </div>
+</div>
+
+{# Bottom Sheet táctil de conteo #}
+<div class="modal fade mf-sheet" id="pc-detail-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
     <div class="modal-content">
       <div class="modal-header">
-        <span class="small m-muted">{{ store.code }} — {{ store.description }}</span>
+        <span class="small mf-muted fw-semibold">{{ store.code }} — {{ store.description }}</span>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
       <div class="modal-body" id="pc-detail-body"
            hx-on::after-swap="bootstrap.Modal.getOrCreateInstance(document.getElementById('pc-detail-modal')).show()">
-        <div class="m-empty">Cargando...</div>
+        <div class="mf-empty">Cargando...</div>
       </div>
     </div>
   </div>
@@ -120,44 +157,53 @@
     const panel = document.getElementById("pc-detail-body");
     const modalEl = document.getElementById("pc-detail-modal");
     if (!panel || !modalEl) return;
-    let mult = 1;
 
+    const fmt = (n) => (Number.isInteger(n) ? String(n) : Number(n.toFixed(2)).toString());
     const updateDiff = (inp) => {
       const live = panel.querySelector("#pc-live-diff");
       if (!live) return;
       const v = inp.value.trim();
-      if (!v || !Number.isFinite(Number(v))) { live.textContent = "—"; live.className = "m-mono m-faint"; return; }
+      if (!v || !Number.isFinite(Number(v))) { live.textContent = "Pendiente"; live.className = "mf-mono mf-faint"; return; }
       const d = Math.max(0, Number(v)) - Number(inp.dataset.systemQty || 0);
-      if (d > .0001) { live.className = "m-mono m-ok"; live.textContent = `+${d.toFixed(2)}`; }
-      else if (d < -.0001) { live.className = "m-mono m-danger"; live.textContent = d.toFixed(2); }
-      else { live.className = "m-mono m-ok"; live.textContent = "Exacto"; }
+      if (d > .0001) { live.className = "mf-mono mf-ok fw-bold"; live.textContent = `+${d.toFixed(2)} Sobrante`; }
+      else if (d < -.0001) { live.className = "mf-mono mf-danger fw-bold"; live.textContent = `${d.toFixed(2)} Faltante`; }
+      else { live.className = "mf-mono mf-ok fw-bold"; live.textContent = "Exacto"; }
     };
 
     panel.addEventListener("input", (e) => { const inp = e.target.closest("#pc-detail-qty"); if (inp) updateDiff(inp); });
     panel.addEventListener("click", (e) => {
-      const mb = e.target.closest("[data-pc-mult]");
-      if (mb) {
-        mult = Number(mb.dataset.pcMult) || 1;
-        panel.querySelectorAll("[data-pc-mult]").forEach((b) => b.classList.toggle("active", b === mb));
-        return;
-      }
       const inp = panel.querySelector("#pc-detail-qty");
       if (!inp) return;
-      const sb = e.target.closest("[data-pc-step]");
-      if (sb) {
-        const next = Math.max(0, (Number(inp.value) || 0) + (Number(sb.dataset.pcStep) || 0) * mult);
-        inp.value = Number.isInteger(next) ? String(next) : next.toFixed(2);
-        updateDiff(inp); inp.focus({ preventScroll: true }); return;
+      const addBtn = e.target.closest("[data-mf-add]");
+      if (addBtn) {
+        const next = Math.max(0, (Number(inp.value) || 0) + (Number(addBtn.dataset.mfAdd) || 0));
+        inp.value = fmt(next);
+        window.mfPulse?.(10);
+        updateDiff(inp);
+        return;
       }
-      if (e.target.closest("[data-pc-match]")) {
+      if (e.target.closest("[data-mf-match]")) {
         const sys = Number(inp.dataset.systemQty) || 0;
-        inp.value = Number.isInteger(sys) ? String(sys) : sys.toFixed(2);
-        updateDiff(inp); inp.focus({ preventScroll: true });
+        inp.value = fmt(sys);
+        window.mfPulse?.(12);
+        updateDiff(inp);
+        return;
+      }
+      if (e.target.closest("[data-mf-tally-apply]")) {
+        const b = panel.querySelector("#pc-free-batch-in");
+        const val = Number((b?.value || "").replace(",", "."));
+        if (Number.isFinite(val) && val > 0) {
+          inp.value = fmt(Math.max(0, (Number(inp.value) || 0) + val));
+          b.value = "";
+          window.mfPulse?.(15);
+          updateDiff(inp);
+        }
       }
     });
 
     document.body.addEventListener("htmx:afterSwap", (e) => {
       if (e.detail.target === panel && panel.querySelector("[data-pc-close-after-save]")) {
+        window.mfPulse?.(18);
         bootstrap.Modal.getOrCreateInstance(modalEl).hide();
       }
     });

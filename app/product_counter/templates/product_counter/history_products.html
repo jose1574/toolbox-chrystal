@@ -6,114 +6,99 @@
 {% endblock %}
 
 {% block content %}
-<div class="m-wrap">
-  <header class="m-head">
+{% set extra_f = (1 if department else 0) + (1 if selected_user != 'all' else 0) %}
+<div class="mf-shell">
+  <header class="mf-head">
     <div>
-      <h1 class="m-title">Historial y estado</h1>
-      <p class="m-sub">{{ period.name }}</p>
+      <h1 class="mf-title">Historial y estado</h1>
+      <p class="mf-sub">{{ period.name }}{% for s in stores %}{% if s.code == selected_store %} &middot; {{ s.description }}{% endif %}{% endfor %}</p>
     </div>
   </header>
 
-  <nav class="m-tabs" role="tablist">
-    <a href="{{ url_for('product_counter.due', status='due') }}" class="m-tab">Por contar</a>
-    <a href="{{ url_for('product_counter.history') }}" class="m-tab is-active">Conteos</a>
-    <a href="{{ url_for('product_counter.history_reports') }}" class="m-tab">Reportes</a>
+  <nav class="mf-tabs" role="tablist">
+    <a href="{{ url_for('product_counter.due', status='due') }}" class="mf-tab">Por contar</a>
+    <a href="{{ url_for('product_counter.history') }}" class="mf-tab is-active">Conteos</a>
+    <a href="{{ url_for('product_counter.history_reports') }}" class="mf-tab">Reportes</a>
   </nav>
 
-  <div class="m-metrics">
-    <span><strong>{{ totals.rows }}</strong> conteos</span>
-    <span><strong>{{ totals.products }}</strong> productos</span>
-    <span><strong class="m-ok">{{ totals.positives }}</strong> sobrantes</span>
-    <span><strong class="m-danger">{{ totals.negatives }}</strong> faltantes</span>
-    <span><strong>{{ totals.zeros }}</strong> sin diferencia</span>
-  </div>
-
-  <form method="get" class="row g-2 mb-3">
-    <div class="col-6 col-md-3">
-      <select class="m-select" name="period" onchange="this.form.submit()">
-        {% for p in periods %}<option value="{{ p.id }}" {% if selected_period == p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="col-6 col-md-3">
-      <select class="m-select" name="store" onchange="this.form.submit()">
-        {% for s in stores %}<option value="{{ s.code }}" {% if selected_store == s.code %}selected{% endif %}>{{ s.description }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="col-6 col-md-3">
-      <select class="m-select" name="user" onchange="this.form.submit()">
-        <option value="all" {% if selected_user == "all" %}selected{% endif %}>Todos los usuarios</option>
-        {% for u in count_users %}<option value="{{ u.code }}" {% if selected_user == u.code %}selected{% endif %}>{{ u.description or u.code }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="col-6 col-md-3">
-      <select class="m-select" name="department" onchange="this.form.submit()">
-        <option value="">Todos los departamentos</option>
-        {% for d in departments %}<option value="{{ d.code }}" {% if department == d.code %}selected{% endif %}>{{ d.description }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="col-12 col-md-8">
-      <input type="search" class="m-input" name="q" value="{{ search }}" placeholder="Buscar producto..." autocomplete="off" data-pc-live-search>
-    </div>
-    <div class="col-12 col-md-4">
-      <select class="m-select" name="operation" onchange="this.form.submit()">
-        <option value="" {% if not operation %}selected{% endif %}>Toda operación</option>
-        <option value="load" {% if operation == "load" %}selected{% endif %}>Sobrantes (carga)</option>
-        <option value="download" {% if operation == "download" %}selected{% endif %}>Faltantes (descarga)</option>
-        <option value="none" {% if operation == "none" %}selected{% endif %}>Sin diferencia</option>
-      </select>
-    </div>
-  </form>
-
-  <div class="m-box">
-    <div class="m-list">
-      {% for row in rows %}
-        {% set p = row.product %}
-        {% set c = row.count %}
-        <a class="m-row m-row--click"
-           href="{{ url_for('product_counter.product_history_detail', product_code=p.code, period=selected_period, store=selected_store, user=selected_user) }}">
-          <div class="m-row__main">
-            <div class="m-row__title text-truncate">{{ p.description }}</div>
-            <div class="m-row__meta">
-              <span class="m-mono">{{ p.code }}</span> &middot; {{ row.department }}
-              &middot; <span class="m-mono">{{ c.count_date.strftime("%d/%m/%Y %H:%M") }}</span>
-              {% if selected_user == "all" %}
-                &middot; {{ row.user.description if row.user else c.user_code }}
-              {% endif %}
-            </div>
-          </div>
-          <div class="text-end flex-shrink-0">
-            <div class="m-mono fw-semibold">
-              {{ "%.2f"|format(c.counted_qty) }} <span class="m-faint">{{ row.unit }}</span>
-            </div>
-            {% if c.difference > 0 %}
-              <span class="m-status m-status--ok">+{{ "%.2f"|format(c.difference) }} carga</span>
-            {% elif c.difference < 0 %}
-              <span class="m-status m-status--danger">{{ "%.2f"|format(c.difference) }} descarga</span>
-            {% else %}
-              <span class="m-status m-status--info">Exacto</span>
-            {% endif %}
-          </div>
-        </a>
-      {% else %}
-        <div class="m-empty">
-          {% if selected_user == "all" %}
-            Nadie ha contado productos en este período y depósito.
-          {% else %}
-            Este usuario aún no ha contado productos en este período y depósito.
-            Los que faltan están en la pestaña <strong>Por contar</strong>.
-          {% endif %}
+  {# El <form> va por fuera de .mf-searchbar (sticky, z-index 15): con el #}
+  {# sheet dentro, su z-index 1055 quedaba debajo del .modal-backdrop y #}
+  {# el fondo se comía todos los clics de los filtros. #}
+  <form id="hp-filter-form" method="get" action="{{ url_for('product_counter.history') }}">
+    <div class="mf-searchbar">
+      <input type="hidden" name="status" value="{{ status_filter }}">
+      <div class="mf-search-row">
+        <div class="mf-search-box">
+          <svg class="mf-search-box__ico" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
+          <input type="search" class="mf-input" id="hp-q" name="q" value="{{ search }}"
+                 placeholder="Buscar producto..." autocomplete="off"
+                 hx-get="{{ url_for('product_counter.history', partial=1) }}"
+                 hx-trigger="input changed delay:240ms, search"
+                 hx-include="#hp-filter-form"
+                 hx-target="#hp-list-container" hx-swap="innerHTML">
+          <button type="button" class="mf-scan-btn" data-mf-scan-target="#hp-q" aria-label="Escanear código">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7V5a1 1 0 011-1h2M20 7V5a1 1 0 00-1-1h-2M4 17v2a1 1 0 001 1h2M20 17v2a1 1 0 01-1 1h-2M7 8v8M11 8v8M15 8v8M17 8v8"/></svg>
+          </button>
         </div>
-      {% endfor %}
+        <button type="button" class="mf-filter-trigger" data-bs-toggle="modal" data-bs-target="#hp-filter-sheet">
+          <span>Filtros</span>
+          {% if extra_f %}<span class="mf-filter-trigger__dot">{{ extra_f }}</span>{% endif %}
+        </button>
+      </div>
+
+      <div class="mf-chips">
+        <a class="mf-chip {% if not status_filter %}is-active{% endif %}" href="{{ url_for('product_counter.history', period=selected_period, store=selected_store, user=selected_user, department=department, q=search) }}">Todos</a>
+        <a class="mf-chip {% if status_filter == 'counted' %}is-active{% endif %}" href="{{ url_for('product_counter.history', status='counted', period=selected_period, store=selected_store, user=selected_user, department=department, q=search) }}">Contados</a>
+        <a class="mf-chip {% if status_filter == 'pending' %}is-active{% endif %}" href="{{ url_for('product_counter.history', status='pending', period=selected_period, store=selected_store, user=selected_user, department=department, q=search) }}">Pendientes</a>
+      </div>
     </div>
-    {% if pagination.pages > 1 %}
-      <div class="m-box__foot">
-        <span class="m-mono">{{ pagination.page }} / {{ pagination.pages }}</span>
-        <div class="d-flex gap-2">
-          {% if pagination.has_prev %}<a class="m-btn m-btn--sm" href="{{ url_for('product_counter.history', page=pagination.prev_num, period=selected_period, store=selected_store, user=selected_user, operation=operation, department=department, q=search) }}">Anterior</a>{% endif %}
-          {% if pagination.has_next %}<a class="m-btn m-btn--sm" href="{{ url_for('product_counter.history', page=pagination.next_num, period=selected_period, store=selected_store, user=selected_user, operation=operation, department=department, q=search) }}">Siguiente</a>{% endif %}
+
+      <div class="modal fade mf-sheet" id="hp-filter-sheet" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <span class="fw-semibold">Filtros del historial</span>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body d-flex flex-column gap-3">
+              <div>
+                <label class="small mf-muted d-block mb-1">Período</label>
+                <select class="mf-select" name="period">
+                  {% for p in periods %}<option value="{{ p.id }}" {% if selected_period == p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+                </select>
+              </div>
+              <div>
+                <label class="small mf-muted d-block mb-1">Depósito</label>
+                <select class="mf-select" name="store">
+                  {% for s in stores %}<option value="{{ s.code }}" {% if selected_store == s.code %}selected{% endif %}>{{ s.code }} — {{ s.description }}</option>{% endfor %}
+                </select>
+              </div>
+              <div>
+                <label class="small mf-muted d-block mb-1">Usuario</label>
+                <select class="mf-select" name="user">
+                  <option value="all" {% if selected_user == "all" %}selected{% endif %}>Todos los usuarios</option>
+                  {% for u in count_users %}<option value="{{ u.code }}" {% if selected_user == u.code %}selected{% endif %}>{{ u.description or u.code }}</option>{% endfor %}
+                </select>
+              </div>
+              <div>
+                <label class="small mf-muted d-block mb-1">Departamento</label>
+                <select class="mf-select" name="department">
+                  <option value="">Todos</option>
+                  {% for d in departments %}<option value="{{ d.code }}" {% if department == d.code %}selected{% endif %}>{{ d.description }}</option>{% endfor %}
+                </select>
+              </div>
+              <div class="d-flex gap-2 mt-1">
+                <a href="{{ url_for('product_counter.history') }}" class="mf-btn mf-btn--soft">Limpiar</a>
+                <button type="submit" class="mf-btn mf-btn--primary mf-btn--lg flex-grow-1">Aplicar</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-    {% endif %}
+  </form>
+
+  <div id="hp-list-container">
+    {% include "product_counter/partials/history_products_list.html" %}
   </div>
 </div>
 {% endblock %}

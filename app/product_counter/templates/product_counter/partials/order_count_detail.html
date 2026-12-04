@@ -1,57 +1,82 @@
-<div class="mb-3">
-  <div class="m-mono m-faint small">{{ row.product.code }}{% if row.unit_label %} &middot; {{ row.unit_label }}{% endif %}</div>
-  <div class="fw-semibold mt-1" style="font-size: 1rem;">{{ row.product.description }}</div>
+{% set drow = detail_row if detail_row is defined else row %}
+{% if notice %}
+  <div class="small mf-ok fw-semibold mb-2">{{ notice }}</div>
+{% endif %}
+{% if close_after_save is defined and close_after_save %}
+  <span class="d-none" data-pc-order-close-after-save="true"></span>
+{% endif %}
+
+<div class="mb-2">
+  <div class="mf-mono mf-faint small">{{ drow.product.code }}{% if drow.unit_label %} &middot; {{ drow.unit_label }}{% endif %}</div>
+  <div class="fw-bold" style="font-size: 1.02rem; line-height: 1.3;">{{ drow.product.description }}</div>
 </div>
 
-<div class="d-flex justify-content-between align-items-center py-2 mb-3 border-top border-bottom small" style="border-color: var(--m-line) !important;">
-  <span class="m-muted">Sistema <strong class="m-mono text-body ms-1">{{ "%.2f"|format(row.system_qty) }}</strong></span>
-  <span id="pc-order-live-diff" class="m-mono {% if row.my_count %}{% if row.my_count.difference > 0 %}m-ok{% elif row.my_count.difference < 0 %}m-danger{% else %}m-ok{% endif %}{% else %}m-faint{% endif %}">
-    {% if row.my_count %}
-      {% if row.my_count.difference > 0 %}+{{ "%.2f"|format(row.my_count.difference) }}{% elif row.my_count.difference < 0 %}{{ "%.2f"|format(row.my_count.difference) }}{% else %}Exacto{% endif %}
-    {% else %}—{% endif %}
+<div class="mf-telemetry">
+  <span class="mf-muted">Sistema <strong class="mf-mono text-body ms-1">{{ "%.2f"|format(drow.system_qty) }}</strong></span>
+  <span id="pc-order-live-diff" class="mf-mono fw-bold {% if drow.my_count %}{% if drow.my_count.difference > 0 %}mf-ok{% elif drow.my_count.difference < 0 %}mf-danger{% else %}mf-ok{% endif %}{% else %}mf-faint{% endif %}">
+    {% if drow.my_count %}
+      {% if drow.my_count.difference > 0 %}+{{ "%.2f"|format(drow.my_count.difference) }} Sobrante{% elif drow.my_count.difference < 0 %}{{ "%.2f"|format(drow.my_count.difference) }} Faltante{% else %}Exacto{% endif %}
+    {% else %}Pendiente{% endif %}
   </span>
 </div>
 
-{% if notice %}<span class="d-none" data-pc-order-close-after-save="true"></span>{% endif %}
-{% if row.error %}<div class="small m-danger mb-3">{{ row.error }}</div>{% endif %}
+{% if drow.error %}<div class="small mf-danger fw-semibold mb-2">{{ drow.error }}</div>{% endif %}
 
-{% if row.editable %}
+{% if drow.editable %}
   <form hx-push-url="false"
         hx-post="{{ url_for('product_counter.order_count', order_id=order.id) }}"
         hx-target="#pc-order-detail-body" hx-swap="innerHTML"
         hx-indicator="#pc-order-detail-saving">
-    <input type="hidden" name="product_code" value="{{ row.product.code }}">
+    <input type="hidden" name="product_code" value="{{ drow.product.code }}">
 
-    <div class="m-pad">
-      <button type="button" class="m-pad__btn" data-pc-order-step="-1" aria-label="Restar">&minus;</button>
+    <div class="mf-pad">
+      <button type="button" class="mf-pad__btn" data-mf-add="-1" aria-label="Restar 1">&minus;</button>
       <input type="number" step="any" min="0" name="counted_qty" id="pc-order-detail-qty"
-             class="m-pad__input"
-             value="{{ row.my_count.counted_qty if row.my_count else '' }}"
-             placeholder="0" autocomplete="off" inputmode="decimal" data-system-qty="{{ row.system_qty }}">
-      <button type="button" class="m-pad__btn" data-pc-order-step="1" aria-label="Sumar">+</button>
+             class="mf-pad__input"
+             value="{{ drow.my_count.counted_qty if drow.my_count else '' }}"
+             placeholder="0" autocomplete="off" inputmode="decimal" data-system-qty="{{ drow.system_qty }}">
+      <button type="button" class="mf-pad__btn" data-mf-add="1" aria-label="Sumar 1">+</button>
     </div>
 
-    <div class="m-mult mb-3" role="group">
-      <button type="button" class="m-mult__btn active" data-pc-order-mult="1">&times;1</button>
-      <button type="button" class="m-mult__btn" data-pc-order-mult="12">&times;12</button>
-      <button type="button" class="m-mult__btn" data-pc-order-mult="50">&times;50</button>
-      <button type="button" class="m-mult__btn" data-pc-order-match="1">= Sist.</button>
+    {# Sumador rápido aditivo en pasillo #}
+    <div class="mf-add-chips" role="group" aria-label="Sumar rápido">
+      <button type="button" class="mf-add-chip" data-mf-add="1">+1</button>
+      <button type="button" class="mf-add-chip" data-mf-add="6">+6</button>
+      <button type="button" class="mf-add-chip" data-mf-add="12">+12</button>
+      <button type="button" class="mf-add-chip" data-mf-add="24">+24</button>
+      <button type="button" class="mf-add-chip" data-mf-match="1">=Sist</button>
     </div>
 
-    <textarea class="m-input mb-3" name="observation" rows="2" maxlength="1000"
-              placeholder="Observación (opcional)">{{ row.item.observation or "" }}</textarea>
+    <div class="mf-tally-row">
+      <input type="number" step="any" min="0" id="pc-order-batch-in" class="mf-input" inputmode="decimal"
+             placeholder="Sumar lote (ej. 15)...">
+      <button type="button" class="mf-btn mf-btn--soft mf-btn--sm" data-mf-tally-apply="1">+ Sumar</button>
+    </div>
 
-    <button type="submit" class="m-btn m-btn--primary m-btn--lg w-100">
-      Guardar
-      <span id="pc-order-detail-saving" class="htmx-indicator spinner-border spinner-border-sm ms-1"></span>
-    </button>
+    <textarea class="mf-input mb-3" style="min-height: 54px; font-size: 0.88rem;" name="observation" rows="1" maxlength="1000"
+              placeholder="Observación opcional...">{{ drow.item.observation or "" }}</textarea>
+
+    <div class="d-flex gap-2">
+      {% if next_product_code is defined and next_product_code %}
+        <button type="submit" name="action" value="save" class="mf-btn mf-btn--soft">Guardar</button>
+        <button type="submit" name="action" value="next" class="mf-btn mf-btn--primary mf-btn--lg flex-grow-1">
+          Guardar y siguiente &rarr;
+          <span id="pc-order-detail-saving" class="htmx-indicator spinner-border spinner-border-sm ms-1"></span>
+        </button>
+      {% else %}
+        <button type="submit" name="action" value="save" class="mf-btn mf-btn--primary mf-btn--lg w-100">
+          Guardar conteo
+          <span id="pc-order-detail-saving" class="htmx-indicator spinner-border spinner-border-sm ms-1"></span>
+        </button>
+      {% endif %}
+    </div>
   </form>
 {% else %}
-  <p class="small m-muted">Solo lectura.</p>
+  <p class="small mf-muted">Solo lectura.</p>
 {% endif %}
 
-{% if row.other_counts %}
-  <div class="small m-faint mt-3 pt-2 border-top" style="border-color: var(--m-line) !important;">
-    Otros conteos: {% for count in row.other_counts %}{{ count.user_code }} (<span class="m-mono">{{ "%.2f"|format(count.counted_qty) }}</span>){% if not loop.last %}, {% endif %}{% endfor %}
+{% if drow.other_counts %}
+  <div class="small mf-faint mt-3 pt-2 border-top" style="border-color: var(--mf-line) !important;">
+    Otros conteos: {% for c in drow.other_counts %}{{ c.user_code }} (<span class="mf-mono">{{ "%.2f"|format(c.counted_qty) }}</span>){% if not loop.last %}, {% endif %}{% endfor %}
   </div>
 {% endif %}

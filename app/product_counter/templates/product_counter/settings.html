@@ -6,31 +6,30 @@
 {% endblock %}
 
 {% block content %}
-<div class="m-wrap">
-  <header class="m-head">
+<div class="mf-shell">
+  <header class="mf-head">
     <div>
-      <h1 class="m-title">Configuración</h1>
-      <p class="m-sub">Perfiles supervisores y frecuencias de reconteo.</p>
+      <h1 class="mf-title">Configuración</h1>
+      <p class="mf-sub">Supervisores y frecuencias de reconteo.</p>
     </div>
   </header>
 
-  {# 1) Perfiles supervisores #}
-  <section class="mb-5" id="roles">
+  <section class="mb-4" id="roles">
     <form method="post" action="{{ url_for('product_counter.settings') }}" id="pc-settings-form">
       <div class="d-flex justify-content-between align-items-center mb-2">
-        <h2 class="fs-6">Perfiles supervisores (<span class="m-mono" id="pc-preview-count">{{ supervisor_users|length }}</span> usuarios)</h2>
-        <button type="submit" class="m-btn m-btn--primary m-btn--sm">Guardar roles</button>
+        <h2 class="fs-6">Perfiles supervisores (<span class="mf-mono" id="pc-preview-count">{{ supervisor_users|length }}</span>)</h2>
+        <button type="submit" class="mf-btn mf-btn--primary mf-btn--sm">Guardar</button>
       </div>
-      <input type="search" class="m-input mb-2" id="pc-profile-search" placeholder="Filtrar perfil..." autocomplete="off">
-      <div class="m-box m-scroll" id="pc-profile-list">
+      <input type="search" class="mf-input mb-2" id="pc-profile-search" placeholder="Filtrar perfil..." autocomplete="off">
+      <div class="mf-surface" style="max-height: 22rem; overflow-y: auto;" id="pc-profile-list">
         {% for row in profile_rows %}
-          <label class="m-option pc-profile-item" data-search="{{ (row.code ~ ' ' ~ row.description)|lower }}">
+          <label class="mf-choice-row pc-profile-item" data-search="{{ (row.code ~ ' ' ~ row.description)|lower }}">
             <div class="d-flex align-items-center gap-3 min-w-0">
-              <input class="form-check-input pc-profile-check mt-0" type="checkbox"
+              <input class="form-check-input pc-profile-check mt-0" style="width: 1.2rem; height: 1.2rem;" type="checkbox"
                      name="supervisor_profiles" value="{{ row.code }}" {% if row.selected %}checked{% endif %}>
               <div class="min-w-0">
-                <div class="m-row__title text-truncate">{{ row.description }}</div>
-                <div class="m-row__meta"><span class="m-mono">{{ row.code }}</span> &middot; {{ row.users|length }} usuario(s)</div>
+                <div class="mf-row__name">{{ row.description }}</div>
+                <div class="mf-row__meta"><span class="mf-mono">{{ row.code }}</span> &middot; {{ row.users|length }} usuario(s)</div>
               </div>
             </div>
           </label>
@@ -39,23 +38,22 @@
     </form>
   </section>
 
-  {# 2) Frecuencia global #}
-  <section class="mb-5" id="frequency">
+  <section class="mb-4" id="frequency">
     <form method="post" action="{{ url_for('product_counter.settings') }}">
       <div class="d-flex justify-content-between align-items-center mb-2">
         <h2 class="fs-6">Frecuencia global ({{ frequency_label }})</h2>
-        <button type="submit" class="m-btn m-btn--primary m-btn--sm">Guardar frecuencia</button>
+        <button type="submit" class="mf-btn mf-btn--primary mf-btn--sm">Guardar</button>
       </div>
-      <div class="m-box">
+      <div class="mf-surface">
         {% for code, days in frequency_options %}
-          <label class="m-option">
+          <label class="mf-choice-row">
             <input class="visually-hidden" type="radio" name="recount_frequency" value="{{ code }}" {% if frequency == code %}checked{% endif %}>
             <div>
-              <div class="m-row__title">{{ frequency_labels[code] }}</div>
-              <div class="m-row__meta m-mono">{{ days }} días</div>
+              <div class="mf-row__name">{{ frequency_labels[code] }}</div>
+              <div class="mf-row__meta mf-mono">{{ days }} días</div>
             </div>
-            <span class="m-check-dot" aria-hidden="true">
-              <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            <span class="mf-radio-ring" aria-hidden="true">
+              <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
             </span>
           </label>
         {% endfor %}
@@ -63,24 +61,23 @@
     </form>
   </section>
 
-  {# 3) Excepciones #}
   <section id="frequency-overrides">
     <form method="post" action="{{ url_for('product_counter.settings') }}#frequency-overrides">
       <input type="hidden" name="save_frequency_overrides" value="1">
-      <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="fs-6">Excepciones por departamento y producto</h2>
-        <button type="submit" class="m-btn m-btn--primary m-btn--sm">Guardar excepciones</button>
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="fs-6">Excepciones</h2>
+        <button type="submit" class="mf-btn mf-btn--primary mf-btn--sm">Guardar</button>
       </div>
 
-      <div class="row g-4">
+      <div class="row g-3">
         <div class="col-12 col-lg-6">
-          <div class="small m-faint mb-2">Departamentos</div>
-          <div class="m-box m-scroll">
+          <div class="small mf-faint mb-1">Por departamento</div>
+          <div class="mf-surface" style="max-height: 22rem; overflow-y: auto;">
             {% for code, name in departments %}
               {% set current = dept_overrides.get(code|upper, '') %}
-              <div class="m-row py-2">
-                <span class="small text-truncate me-2">{{ name }}</span>
-                <select class="m-select" style="width: auto; min-width: 125px; padding: 0.32rem 0.6rem; font-size: 0.78rem;" name="dept:{{ code }}">
+              <div class="mf-row py-2" style="min-height: 50px;">
+                <span class="small fw-medium text-truncate me-2">{{ name }}</span>
+                <select class="mf-select" style="width: auto; min-width: 120px; min-height: 36px; font-size: 0.82rem; padding: 0.25rem 0.55rem;" name="dept:{{ code }}">
                   <option value="" {% if not current %}selected{% endif %}>Heredar</option>
                   {% for fc, fn in frequency_options_full.items() %}
                     <option value="{{ fc }}" {% if current == fc %}selected{% endif %}>{{ fn }}</option>
@@ -92,27 +89,27 @@
         </div>
 
         <div class="col-12 col-lg-6">
-          <div class="small m-faint mb-2">Productos (<span class="m-mono" id="pc-freq-count">{{ product_overrides|length }}</span>)</div>
-          <input type="search" class="m-input mb-2" id="pc-freq-product-search" placeholder="Buscar producto para agregar..." autocomplete="off">
-          <div class="small m-faint mb-2" id="pc-freq-search-status"></div>
-          <div class="m-box mb-3" id="pc-freq-results" hidden></div>
+          <div class="small mf-faint mb-1">Por producto (<span class="mf-mono" id="pc-freq-count">{{ product_overrides|length }}</span>)</div>
+          <input type="search" class="mf-input mb-2" id="pc-freq-product-search" placeholder="Buscar producto..." autocomplete="off">
+          <div class="small mf-faint mb-2" id="pc-freq-search-status"></div>
+          <div class="mf-surface mb-2" id="pc-freq-results" hidden></div>
 
-          <div class="m-box" id="pc-freq-list">
+          <div class="mf-surface" id="pc-freq-list">
             {% for prod_code, freq_code in product_overrides|dictsort %}
-              <div class="m-row py-2 pc-freq-row" data-code="{{ prod_code }}" data-existing="1">
-                <span class="m-mono small">{{ prod_code }}</span>
+              <div class="mf-row py-2 pc-freq-row" style="min-height: 50px;" data-code="{{ prod_code }}" data-existing="1">
+                <span class="mf-mono small">{{ prod_code }}</span>
                 <div class="d-flex align-items-center gap-2">
-                  <select class="m-select" style="width: auto; padding: 0.3rem 0.6rem; font-size: 0.78rem;" name="product:{{ prod_code }}">
+                  <select class="mf-select" style="width: auto; min-height: 36px; font-size: 0.82rem; padding: 0.25rem 0.55rem;" name="product:{{ prod_code }}">
                     <option value="">Quitar</option>
                     {% for fc, fn in frequency_options_full.items() %}
                       <option value="{{ fc }}" {% if freq_code == fc %}selected{% endif %}>{{ fn }}</option>
                     {% endfor %}
                   </select>
-                  <button type="button" class="m-btn m-btn--text m-btn--sm pc-freq-remove">&times;</button>
+                  <button type="button" class="mf-icon-btn pc-freq-remove" style="width: 34px; height: 34px;">&times;</button>
                 </div>
               </div>
             {% else %}
-              <div class="m-empty py-3" id="pc-freq-empty">Sin excepciones por producto.</div>
+              <div class="mf-empty py-3" id="pc-freq-empty">Sin excepciones por producto.</div>
             {% endfor %}
           </div>
         </div>
@@ -165,22 +162,23 @@
     if (list.querySelector(`.pc-freq-row[data-code="${CSS.escape(it.code)}"]`)) return;
     document.getElementById("pc-freq-empty")?.remove();
     const row = document.createElement("div");
-    row.className = "m-row py-2 pc-freq-row";
+    row.className = "mf-row py-2 pc-freq-row";
+    row.style.minHeight = "50px";
     row.dataset.code = it.code;
     const code = document.createElement("span");
-    code.className = "m-mono small";
+    code.className = "mf-mono small";
     code.textContent = it.code;
     const right = document.createElement("div");
     right.className = "d-flex align-items-center gap-2";
     const sel = document.createElement("select");
-    sel.className = "m-select";
-    sel.style.cssText = "width:auto;padding:0.3rem 0.6rem;font-size:0.78rem;";
+    sel.className = "mf-select";
+    sel.style.cssText = "width:auto;min-height:36px;font-size:0.82rem;padding:0.25rem 0.55rem;";
     sel.name = `product:${it.code}`;
     for (const [k, v] of Object.entries(opts)) {
       const o = document.createElement("option"); o.value = k; o.textContent = v; sel.appendChild(o);
     }
     const rm = document.createElement("button");
-    rm.type = "button"; rm.className = "m-btn m-btn--text m-btn--sm pc-freq-remove"; rm.innerHTML = "&times;";
+    rm.type = "button"; rm.className = "mf-icon-btn pc-freq-remove"; rm.style.cssText = "width:34px;height:34px;"; rm.innerHTML = "&times;";
     rm.addEventListener("click", () => { row.remove(); upd(); });
     right.append(sel, rm); row.append(code, right); list.appendChild(row); upd();
   };
@@ -200,14 +198,15 @@
         res.hidden = false; st.textContent = `${rows.length} resultado(s)`;
         rows.forEach((it) => {
           const dRow = document.createElement("div");
-          dRow.className = "m-row py-2";
+          dRow.className = "mf-row py-2";
+          dRow.style.minHeight = "50px";
           const info = document.createElement("div");
-          info.className = "m-row__main";
-          info.innerHTML = `<div class="small text-truncate"></div><div class="m-mono m-faint" style="font-size:.72rem;"></div>`;
+          info.className = "mf-row__main";
+          info.innerHTML = `<div class="small fw-medium text-truncate"></div><div class="mf-mono mf-faint" style="font-size:.72rem;"></div>`;
           info.firstChild.textContent = it.description || "";
           info.lastChild.textContent = it.code;
           const b = document.createElement("button");
-          b.type = "button"; b.className = "m-btn m-btn--sm";
+          b.type = "button"; b.className = "mf-btn mf-btn--soft mf-btn--sm";
           const has = !!list.querySelector(`.pc-freq-row[data-code="${CSS.escape(it.code)}"]`);
           b.textContent = has ? "Agregado" : "+ Agregar"; b.disabled = has;
           b.addEventListener("click", () => { add(it); b.disabled = true; b.textContent = "Agregado"; });
@@ -223,7 +222,7 @@
     const row = btn.closest(".pc-freq-row");
     if (!row) return;
     if (row.dataset.existing === "1") {
-      row.innerHTML = `<span class="m-mono small">${row.dataset.code}</span><span class="small m-faint">Se quitará al guardar</span><input type="hidden" name="product:${row.dataset.code}" value="">`;
+      row.innerHTML = `<span class="mf-mono small">${row.dataset.code}</span><span class="small mf-faint">Se quitará al guardar</span><input type="hidden" name="product:${row.dataset.code}" value="">`;
       row.dataset.existing = "0";
     } else row.remove();
     upd();

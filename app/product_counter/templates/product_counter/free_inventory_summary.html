@@ -6,60 +6,64 @@
 {% endblock %}
 
 {% block content %}
-<div class="m-wrap">
-  <header class="m-head">
+<div class="mf-shell" style="padding-bottom: calc(6rem + env(safe-area-inset-bottom));">
+  <header class="mf-head">
     <div>
-      <h1 class="m-title">Resumen del conteo</h1>
-      <p class="m-sub"><span class="m-mono">{{ report.code }}</span> &middot; {{ store.description if store else report.store_code }}</p>
-    </div>
-    <div class="m-actions">
-      <a href="{{ url_for('product_counter.free_inventory') }}" class="m-btn m-btn--sm">Seguir contando</a>
-      <form method="post" action="{{ url_for('product_counter.free_inventory_submit') }}" class="m-0"
-            onsubmit="return confirm('¿Enviar este reporte al supervisor?');">
-        <button type="submit" class="m-btn m-btn--primary m-btn--sm">Enviar al supervisor</button>
-      </form>
+      <h1 class="mf-title">Resumen antes de enviar</h1>
+      <p class="mf-sub"><span class="mf-mono">{{ report.code }}</span> &middot; {{ store.description if store else report.store_code }}</p>
     </div>
   </header>
 
-  <div class="m-metrics">
+  <div class="mf-metrics">
     <span><strong>{{ summary.total_counted }}</strong> contados</span>
-    <span><strong class="m-ok">{{ summary.positives|length }}</strong> sobrantes</span>
-    <span><strong class="m-danger">{{ summary.negatives|length }}</strong> faltantes</span>
+    <span><strong class="mf-ok">{{ summary.positives|length }}</strong> sobrantes</span>
+    <span><strong class="mf-danger">{{ summary.negatives|length }}</strong> faltantes</span>
     <span><strong>{{ summary.zeros|length }}</strong> exactos</span>
   </div>
 
   {% for label, items, show_diff in [
-    ("Sobrantes (Carga)", summary.positives, True),
-    ("Faltantes (Descarga)", summary.negatives, True),
+    ("Sobrantes → Carga", summary.positives, True),
+    ("Faltantes → Descarga", summary.negatives, True),
     ("Sin diferencia", summary.zeros, False)
   ] %}
     {% if items %}
-      <div class="m-box mb-3">
-        <div class="m-box__bar"><span>{{ label }}</span><span class="m-mono">{{ items|length }}</span></div>
-        <div class="table-responsive">
-          <table class="m-table">
-            <thead>
-              <tr><th>Producto</th><th class="text-end">Sistema</th><th class="text-end">Contado</th>{% if show_diff %}<th class="text-end">Dif.</th>{% endif %}</tr>
-            </thead>
-            <tbody>
-              {% for c in items %}
-                {% set p = summary.products.get(c.product_code) %}
-                <tr>
-                  <td><div>{{ p.description if p else "—" }}</div><div class="m-mono m-faint small">{{ c.product_code }}</div></td>
-                  <td class="text-end m-mono">{{ "%.2f"|format(c.system_qty) }}</td>
-                  <td class="text-end m-mono">{{ "%.2f"|format(c.counted_qty) }}</td>
-                  {% if show_diff %}
-                    <td class="text-end m-mono {% if c.difference > 0 %}m-ok{% else %}m-danger{% endif %}">{{ "%+.2f"|format(c.difference) }}</td>
-                  {% endif %}
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
+      <div class="mf-surface mb-3">
+        <div class="mf-surface__bar"><span>{{ label }}</span><span class="mf-mono">{{ items|length }}</span></div>
+        <ul class="mf-list">
+          {% for c in items %}
+            {% set p = summary.products.get(c.product_code) %}
+            <li class="mf-row">
+              <div class="mf-row__main">
+                <div class="mf-row__name">{{ p.description if p else "—" }}</div>
+                <div class="mf-row__meta">
+                  <span class="mf-mono">{{ c.product_code }}</span>
+                  <span>&middot; Sist: <span class="mf-mono">{{ "%.2f"|format(c.system_qty) }}</span></span>
+                  <span>&middot; Cont: <strong class="mf-mono text-body">{{ "%.2f"|format(c.counted_qty) }}</strong></span>
+                </div>
+              </div>
+              {% if show_diff %}
+                <span class="mf-mono fw-bold {% if c.difference > 0 %}mf-ok{% else %}mf-danger{% endif %}">{{ "%+.2f"|format(c.difference) }}</span>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
       </div>
     {% endif %}
   {% endfor %}
 </div>
+
+<div class="mf-action-dock mf-action-dock--wide">
+  <div class="mf-action-dock__inner">
+    <a href="{{ url_for('product_counter.free_inventory') }}" class="mf-btn mf-btn--soft">Seguir</a>
+    <form method="post" action="{{ url_for('product_counter.free_inventory_submit') }}" class="m-0 flex-grow-1"
+          onsubmit="return confirm('¿Enviar el reporte al supervisor?');">
+      <button type="submit" class="mf-btn mf-btn--primary w-100">Enviar al supervisor</button>
+    </form>
+  </div>
+</div>
 {% endblock %}
 
-{% block page_footer %}{% include "product_counter/partials/page_footer.html" %}{% endblock %}
+{% block page_footer %}
+  {% set hide_tabbar = true %}
+  {% include "product_counter/partials/page_footer.html" %}
+{% endblock %}

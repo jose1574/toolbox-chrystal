@@ -1,15 +1,15 @@
-<div class="m-scroll">
+<div style="max-height: 52vh; overflow-y: auto;">
   {% for entry in product_choices %}
     {% set p = entry.product %}
-    <label class="m-option">
+    <label class="mf-choice-row">
       <div class="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
-        <input class="form-check-input flex-shrink-0 order-product-option mt-0" type="checkbox"
-               value="{{ p.code }}" data-name="{{ p.description }}"
+        <input class="form-check-input flex-shrink-0 order-product-option mt-0" style="width: 1.25rem; height: 1.25rem;"
+               type="checkbox" value="{{ p.code }}" data-name="{{ p.description }}"
                data-department="{{ entry.department }}" data-unit="{{ entry.unit }}">
         <div class="min-w-0">
-          <div class="m-row__title text-truncate">{{ p.description }}</div>
-          <div class="m-row__meta">
-            <span class="m-mono">{{ p.code }}</span>
+          <div class="mf-row__name">{{ p.description }}</div>
+          <div class="mf-row__meta">
+            <span class="mf-mono">{{ p.code }}</span>
             <span>&middot; {{ entry.department }}</span>
             <span>&middot; {{ entry.unit }}</span>
           </div>
@@ -17,6 +17,6 @@
       </div>
     </label>
   {% else %}
-    <div class="m-empty">Sin coincidencias.</div>
+    <div class="mf-empty">Sin productos con ese filtro.</div>
   {% endfor %}
 </div>

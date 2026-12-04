@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ order.code }} — Contador de Productos{% endblock %}
+{% block title %}{{ order.code }} — Orden{% endblock %}
 
 {% block page_header %}
   {% include "product_counter/partials/page_header.html" %}
@@ -8,138 +8,167 @@
 {% block content %}
 {% set counted_items = rows | map(attribute="item") | selectattr("status", "equalto", "COUNTED") | list | length %}
 {% set total_items = rows|length %}
+{% set pending_items = total_items - counted_items %}
 {% set pct = (counted_items * 100 // total_items) if total_items else 0 %}
 
-<div class="m-wrap">
-  <header class="m-head">
-    <div>
-      <h1 class="m-title">{{ order.name }}</h1>
-      <p class="m-sub">
-        <span class="m-mono">{{ order.code }}</span>
+<div class="mf-shell" style="padding-bottom: calc(6rem + env(safe-area-inset-bottom));">
+  <header class="mf-head">
+    <div class="min-w-0 flex-grow-1">
+      <h1 class="mf-title">{{ order.name }}</h1>
+      <p class="mf-sub">
+        <span class="mf-mono">{{ order.code }}</span>
         &middot; {{ store.description if store else order.store_code }}
-        &middot; {{ order.assigned_to }}
-        {% for c in collaborators %}, {{ c.code }}{% endfor %}
+        &middot; {{ order.assigned_to }}{% for c in collaborators %}, {{ c.code }}{% endfor %}
       </p>
     </div>
 
-    <div class="m-actions">
-      <a href="{{ url_for('product_counter.order_print', order_id=order.id) }}"
-         class="m-btn m-btn--sm" target="_blank" rel="noopener">Imprimir</a>
-
-      {% if can_manage and order.status in ("PENDING", "IN_PROGRESS") %}
-        <div class="dropdown">
-          <button type="button" class="m-btn m-btn--sm" data-bs-toggle="dropdown" aria-expanded="false">Editar</button>
-          <ul class="dropdown-menu dropdown-menu-end">
-            <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#pc-order-add-products-modal">+ Agregar productos</button></li>
-            <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#pc-order-edit-modal">Nombre y equipo</button></li>
-          </ul>
-        </div>
-      {% endif %}
-
-      {% if can_submit and order.status in ("PENDING", "IN_PROGRESS") %}
-        <form method="post" action="{{ url_for('product_counter.order_submit', order_id=order.id) }}" class="m-0"
-              onsubmit="return confirm('¿Enviar esta orden al supervisor?');">
-          <button type="submit" class="m-btn m-btn--primary m-btn--sm" {% if not ready_to_submit %}disabled{% endif %}>
-            Enviar
-          </button>
-        </form>
-      {% endif %}
-    </div>
+    {% if can_manage and order.status in ("PENDING", "IN_PROGRESS") %}
+      <div class="dropdown">
+        <button type="button" class="mf-icon-btn" data-bs-toggle="dropdown" aria-label="Editar orden">
+          <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#pc-order-add-products-modal">+ Agregar productos</button></li>
+          <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#pc-order-edit-modal">Editar nombre y equipo</button></li>
+          <li><a class="dropdown-item" href="{{ url_for('product_counter.order_print', order_id=order.id) }}" target="_blank" rel="noopener">Imprimir hoja física</a></li>
+        </ul>
+      </div>
+    {% endif %}
   </header>
 
-  <div class="m-thin-bar" aria-hidden="true">
-    <div class="m-thin-bar__fill" style="width: {{ pct }}%"></div>
+  <div class="mf-bar-thin" aria-hidden="true">
+    <div class="mf-bar-thin__fill" id="pc-order-progress-bar" style="width: {{ pct }}%"></div>
   </div>
 
   {% if created_just_now %}
-    <div class="m-note" role="status">
-      <span>Orden generada. Puedes imprimir el respaldo físico para firmas.</span>
-      <a href="{{ url_for('product_counter.order_print', order_id=order.id) }}" class="m-btn m-btn--primary m-btn--sm" target="_blank" rel="noopener">
-        Imprimir hoja
+    <div class="mf-note" role="status">
+      <span>Orden lista. Imprime el documento físico para respaldo y firmas.</span>
+      <a href="{{ url_for('product_counter.order_print', order_id=order.id) }}" class="mf-btn mf-btn--primary mf-btn--sm" target="_blank" rel="noopener">
+        Imprimir
       </a>
     </div>
   {% endif %}
 
-  {% if not ready_to_submit and order.status in ("PENDING", "IN_PROGRESS") %}
-    <div class="m-note" role="status">
-      <span>{{ submit_reason }}</span>
-      <span class="m-mono">{{ counted_items }}/{{ total_items }}</span>
+  {# Buscador instantáneo + Filtro Pendientes / Contados / Todos dentro de la orden #}
+  <div class="mf-searchbar">
+    <div class="mf-search-row">
+      <div class="mf-search-box">
+        <svg class="mf-search-box__ico" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
+        <input type="search" class="mf-input" id="od-search" placeholder="Filtrar productos de esta orden..." autocomplete="off">
+        <button type="button" class="mf-scan-btn" data-mf-scan-target="#od-search" aria-label="Escanear código">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7V5a1 1 0 011-1h2M20 7V5a1 1 0 00-1-1h-2M4 17v2a1 1 0 001 1h2M20 17v2a1 1 0 01-1 1h-2M7 8v8M11 8v8M15 8v8M17 8v8"/></svg>
+        </button>
+      </div>
     </div>
-  {% endif %}
 
-  <div class="m-box">
-    <div class="m-box__bar">
-      <span>Productos</span>
-      <span class="m-mono">{{ counted_items }} / {{ total_items }}</span>
+    <div class="mf-chips" role="tablist" id="od-filter-chips">
+      <button type="button" class="mf-chip is-active" data-od-filter="all">
+        Todos <span class="mf-chip__n" id="od-cnt-all">{{ total_items }}</span>
+      </button>
+      <button type="button" class="mf-chip" data-od-filter="pending">
+        Pendientes <span class="mf-chip__n" id="od-cnt-pending">{{ pending_items }}</span>
+      </button>
+      <button type="button" class="mf-chip" data-od-filter="counted">
+        Contados <span class="mf-chip__n" id="od-cnt-counted">{{ counted_items }}</span>
+      </button>
     </div>
-    <ul class="m-list">
+  </div>
+
+  <div class="mf-surface">
+    <div class="mf-surface__bar">
+      <span>Lista de conteo</span>
+      <span class="mf-mono" id="pc-order-count-label">{{ counted_items }} / {{ total_items }}</span>
+    </div>
+    <ul class="mf-list" id="od-product-list">
       {% for row in rows %}
         {% include "product_counter/partials/order_count_item.html" %}
       {% else %}
-        <li class="m-empty">Sin productos en esta orden.</li>
+        <li class="mf-empty">Esta orden aún no tiene productos.</li>
       {% endfor %}
     </ul>
   </div>
 </div>
 
-{# Slide-Over minimalista de conteo #}
-<div class="modal fade m-sheet" id="pc-order-detail-modal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-scrollable">
+{# Barra inferior fija en zona del pulgar: Imprimir + Enviar al supervisor #}
+<div class="mf-action-dock mf-action-dock--wide">
+  <div class="mf-action-dock__inner">
+    <a href="{{ url_for('product_counter.order_print', order_id=order.id) }}"
+       class="mf-btn mf-btn--soft" target="_blank" rel="noopener">
+      Imprimir
+    </a>
+    {% if can_submit and order.status in ("PENDING", "IN_PROGRESS") %}
+      <form method="post" action="{{ url_for('product_counter.order_submit', order_id=order.id) }}" class="m-0 flex-grow-1"
+            onsubmit="return confirm('Se enviará la orden al supervisor con las operaciones de ajuste pendientes. ¿Continuar?');">
+        <button type="submit" id="pc-order-submit-btn" class="mf-btn mf-btn--primary w-100" {% if not ready_to_submit %}disabled{% endif %}>
+          {% if ready_to_submit %}Enviar al supervisor{% else %}{{ submit_reason }}{% endif %}
+        </button>
+      </form>
+    {% else %}
+      <span class="small mf-faint text-end flex-grow-1">
+        {% if order.status == "SUBMITTED" %}Enviada a revisión{% elif order.status == "COMPLETED" %}Completada{% else %}Modo colaborador{% endif %}
+      </span>
+    {% endif %}
+  </div>
+</div>
+
+{# Bottom Sheet táctil de conteo #}
+<div class="modal fade mf-sheet" id="pc-order-detail-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
     <div class="modal-content">
       <div class="modal-header">
-        <span class="small m-muted">{{ store.description if store else order.store_code }}</span>
+        <span class="small mf-muted fw-semibold">{{ store.description if store else order.store_code }} &middot; {{ order.code }}</span>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
       <div class="modal-body" id="pc-order-detail-body"
            hx-on::after-swap="bootstrap.Modal.getOrCreateInstance(document.getElementById('pc-order-detail-modal')).show()">
-        <div class="m-empty">Cargando...</div>
+        <div class="mf-empty">Cargando...</div>
       </div>
     </div>
   </div>
 </div>
 
 {% if can_manage and order.status in ("PENDING", "IN_PROGRESS") %}
-<div class="modal fade" id="pc-order-edit-modal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
+<div class="modal fade mf-sheet" id="pc-order-edit-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
     <div class="modal-content">
       <div class="modal-header">
-        <h2 class="modal-title fs-6">Editar {{ order.code }}</h2>
+        <span class="fw-semibold">Editar {{ order.code }}</span>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
       <div class="modal-body d-flex flex-column gap-4">
         <form method="post" action="{{ url_for('product_counter.order_edit', order_id=order.id) }}">
-          <label class="small m-muted d-block mb-1" for="edit-order-name">Nombre</label>
+          <label class="small mf-muted d-block mb-1" for="edit-order-name">Nombre de la orden</label>
           <div class="d-flex gap-2">
-            <input type="text" class="m-input" id="edit-order-name" name="name" value="{{ order.name }}" maxlength="120" required>
-            <button type="submit" class="m-btn m-btn--primary m-btn--sm">Guardar</button>
+            <input type="text" class="mf-input" id="edit-order-name" name="name" value="{{ order.name }}" maxlength="120" required>
+            <button type="submit" class="mf-btn mf-btn--primary">Guardar</button>
           </div>
         </form>
 
         <div>
-          <div class="small m-muted mb-2">Colaboradores</div>
+          <div class="small mf-muted mb-2">Colaboradores</div>
           {% if collaborators %}
-            <div class="m-box mb-2">
+            <div class="mf-surface mb-2">
               {% for c in collaborators %}
-                <div class="m-row py-2">
-                  <span class="small">{{ c.description or c.code }} <span class="m-mono m-faint">{{ c.code }}</span></span>
+                <div class="mf-row py-2" style="min-height: 46px;">
+                  <span class="small fw-medium">{{ c.description or c.code }} <span class="mf-mono mf-faint">{{ c.code }}</span></span>
                   <form method="post" class="m-0" action="{{ url_for('product_counter.order_remove_collaborator', order_id=order.id, collaborator_code=c.code) }}"
                         onsubmit="return confirm('¿Quitar a {{ c.code }}?');">
-                    <button type="submit" class="m-btn m-btn--danger m-btn--sm">Quitar</button>
+                    <button type="submit" class="mf-btn mf-btn--danger mf-btn--sm">Quitar</button>
                   </form>
                 </div>
               {% endfor %}
             </div>
           {% endif %}
           <form method="post" action="{{ url_for('product_counter.order_add_collaborator', order_id=order.id) }}" class="d-flex gap-2">
-            <select class="m-select" name="collaborator" required>
-              <option value="" selected disabled>Agregar colaborador...</option>
+            <select class="mf-select" name="collaborator" required>
+              <option value="" selected disabled>Sumar colaborador...</option>
               {% for u in assignable_users %}
                 {% if u.code != order.assigned_to %}
                   <option value="{{ u.code }}">{{ u.description or u.code }} ({{ u.code }})</option>
                 {% endif %}
               {% endfor %}
             </select>
-            <button type="submit" class="m-btn m-btn--sm">Agregar</button>
+            <button type="submit" class="mf-btn mf-btn--primary">Sumar</button>
           </form>
         </div>
       </div>
@@ -147,37 +176,30 @@
   </div>
 </div>
 
-<div class="modal fade" id="pc-order-add-products-modal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+<div class="modal fade mf-sheet" id="pc-order-add-products-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
     <form class="modal-content" method="post" action="{{ url_for('product_counter.order_add_products', order_id=order.id) }}" id="pc-add-products-form">
       <div class="modal-header">
-        <h2 class="modal-title fs-6">Agregar productos</h2>
+        <span class="fw-semibold">Agregar productos</span>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
-      <div class="modal-body">
-        <div class="row g-2 mb-2">
-          <div class="col-12 col-sm-7">
-            <input type="search" class="m-input" id="add-prod-search" autocomplete="off" placeholder="Buscar producto...">
-          </div>
-          <div class="col-12 col-sm-5">
-            <select class="m-select" id="add-prod-dept" aria-label="Departamento">
-              <option value="">Todos los departamentos</option>
-              {% for d in departments %}<option value="{{ d.code }}">{{ d.description }}</option>{% endfor %}
-            </select>
-          </div>
-        </div>
-        <div class="m-box">
-          <div class="m-box__bar">
-            <button type="button" class="m-btn m-btn--sm" id="add-prod-select-all">Seleccionar todo</button>
-            <span class="m-mono"><span id="add-prod-count">0</span> seleccionados</span>
+      <div class="modal-body d-flex flex-column gap-2">
+        <input type="search" class="mf-input" id="add-prod-search" autocomplete="off" placeholder="Buscar producto...">
+        <select class="mf-select" id="add-prod-dept" aria-label="Departamento">
+          <option value="">Todos los departamentos</option>
+          {% for d in departments %}<option value="{{ d.code }}">{{ d.description }}</option>{% endfor %}
+        </select>
+        <div class="mf-surface">
+          <div class="mf-surface__bar">
+            <button type="button" class="mf-btn mf-btn--soft mf-btn--sm" id="add-prod-select-all">Seleccionar todo</button>
+            <span class="mf-mono"><span id="add-prod-count">0</span> marcados</span>
           </div>
           <div id="add-prod-results">{% include "product_counter/partials/order_product_results.html" %}</div>
         </div>
         <input type="hidden" name="products" id="add-prod-codes" required>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="m-btn m-btn--text" data-bs-dismiss="modal">Cancelar</button>
-        <button type="submit" class="m-btn m-btn--primary" id="add-prod-submit" disabled>Agregar</button>
+        <button type="submit" class="mf-btn mf-btn--primary mf-btn--lg w-100 mt-2" id="add-prod-submit" disabled>
+          Agregar a la orden
+        </button>
       </div>
     </form>
   </div>
@@ -186,51 +208,112 @@
 
 <script>
   (() => {
+    // 1) Filtro instantáneo Pendientes / Contados + búsqueda dentro de la orden
+    const searchInput = document.getElementById("od-search");
+    const listEl = document.getElementById("od-product-list");
+    let activeFilter = "all";
+
+    const applyOrderFilter = () => {
+      if (!listEl) return;
+      const q = (searchInput?.value || "").trim().toLowerCase();
+      let all = 0, pend = 0, cnt = 0;
+      listEl.querySelectorAll("li[data-od-status]").forEach((li) => {
+        all++;
+        const st = li.dataset.odStatus;
+        if (st === "counted") cnt++; else pend++;
+        const matchFilter = activeFilter === "all" || st === activeFilter;
+        const matchSearch = !q || (li.dataset.odSearch || "").includes(q);
+        li.style.display = (matchFilter && matchSearch) ? "" : "none";
+      });
+      const eAll = document.getElementById("od-cnt-all");
+      const ePend = document.getElementById("od-cnt-pending");
+      const eCnt = document.getElementById("od-cnt-counted");
+      if (eAll) eAll.textContent = String(all);
+      if (ePend) ePend.textContent = String(pend);
+      if (eCnt) eCnt.textContent = String(cnt);
+    };
+
+    searchInput?.addEventListener("input", applyOrderFilter);
+    searchInput?.addEventListener("search", applyOrderFilter);
+    document.querySelectorAll("[data-od-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeFilter = btn.dataset.odFilter;
+        document.querySelectorAll("[data-od-filter]").forEach((b) => b.classList.toggle("is-active", b === btn));
+        applyOrderFilter();
+      });
+    });
+
+    // 2) Controlador del Bottom Sheet de conteo (Sumador rápido + Diferencia en vivo)
     const panel = document.getElementById("pc-order-detail-body");
     const modalEl = document.getElementById("pc-order-detail-modal");
     if (panel && modalEl) {
-      let mult = 1;
+      const fmt = (n) => (Number.isInteger(n) ? String(n) : Number(n.toFixed(2)).toString());
       const updateDiff = (input) => {
         const live = panel.querySelector("#pc-order-live-diff");
         if (!live) return;
         const v = input.value.trim();
-        if (!v || !Number.isFinite(Number(v))) { live.textContent = "—"; live.className = "m-mono m-faint"; return; }
+        if (!v || !Number.isFinite(Number(v))) { live.textContent = "Pendiente"; live.className = "mf-mono mf-faint"; return; }
         const d = Math.max(0, Number(v)) - Number(input.dataset.systemQty || 0);
-        if (d > .0001) { live.className = "m-mono m-ok"; live.textContent = `+${d.toFixed(2)}`; }
-        else if (d < -.0001) { live.className = "m-mono m-danger"; live.textContent = d.toFixed(2); }
-        else { live.className = "m-mono m-ok"; live.textContent = "Exacto"; }
+        if (d > .0001) { live.className = "mf-mono mf-ok fw-bold"; live.textContent = `+${d.toFixed(2)} Sobrante`; }
+        else if (d < -.0001) { live.className = "mf-mono mf-danger fw-bold"; live.textContent = `${d.toFixed(2)} Faltante`; }
+        else { live.className = "mf-mono mf-ok fw-bold"; live.textContent = "Exacto"; }
       };
 
-      panel.addEventListener("input", (e) => { const inp = e.target.closest("#pc-order-detail-qty"); if (inp) updateDiff(inp); });
+      panel.addEventListener("input", (e) => {
+        const inp = e.target.closest("#pc-order-detail-qty");
+        if (inp) updateDiff(inp);
+      });
+
       panel.addEventListener("click", (e) => {
-        const mb = e.target.closest("[data-pc-order-mult]");
-        if (mb) {
-          mult = Number(mb.dataset.pcOrderMult) || 1;
-          panel.querySelectorAll("[data-pc-order-mult]").forEach((b) => b.classList.toggle("active", b === mb));
-          return;
-        }
         const inp = panel.querySelector("#pc-order-detail-qty");
         if (!inp) return;
-        const sb = e.target.closest("[data-pc-order-step]");
-        if (sb) {
-          const next = Math.max(0, (Number(inp.value) || 0) + (Number(sb.dataset.pcOrderStep) || 0) * mult);
-          inp.value = Number.isInteger(next) ? String(next) : next.toFixed(2);
-          updateDiff(inp); inp.focus({ preventScroll: true }); return;
+
+        // Botones − / + y chips aditivos (+1, +6, +12, +24)
+        const addBtn = e.target.closest("[data-mf-add]");
+        if (addBtn) {
+          const delta = Number(addBtn.dataset.mfAdd) || 0;
+          const next = Math.max(0, (Number(inp.value) || 0) + delta);
+          inp.value = fmt(next);
+          window.mfPulse?.(10);
+          updateDiff(inp);
+          return;
         }
-        if (e.target.closest("[data-pc-order-match]")) {
+
+        // Igualar a sistema
+        if (e.target.closest("[data-mf-match]")) {
           const q = Number(inp.dataset.systemQty) || 0;
-          inp.value = Number.isInteger(q) ? String(q) : q.toFixed(2);
-          updateDiff(inp); inp.focus({ preventScroll: true });
+          inp.value = fmt(q);
+          window.mfPulse?.(12);
+          updateDiff(inp);
+          return;
+        }
+
+        // "+ Sumar lote"
+        if (e.target.closest("[data-mf-tally-apply]")) {
+          const batchIn = panel.querySelector("#pc-order-batch-in");
+          const batchVal = Number((batchIn?.value || "").replace(",", "."));
+          if (Number.isFinite(batchVal) && batchVal > 0) {
+            const next = Math.max(0, (Number(inp.value) || 0) + batchVal);
+            inp.value = fmt(next);
+            batchIn.value = "";
+            window.mfPulse?.(15);
+            updateDiff(inp);
+          }
         }
       });
 
       document.body.addEventListener("htmx:afterSwap", (e) => {
-        if (e.detail.target === panel && panel.querySelector("[data-pc-order-close-after-save]")) {
-          bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+        if (e.detail.target === panel) {
+          applyOrderFilter();
+          if (panel.querySelector("[data-pc-order-close-after-save]")) {
+            window.mfPulse?.(18);
+            bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+          }
         }
       });
     }
 
+    // 3) Modal "+ Agregar productos"
     const addForm = document.getElementById("pc-add-products-form");
     if (!addForm) return;
     const SEARCH_URL = {{ url_for('product_counter.order_product_search')|tojson }};
@@ -283,4 +366,7 @@
 </script>
 {% endblock %}
 
-{% block page_footer %}{% include "product_counter/partials/page_footer.html" %}{% endblock %}
+{% block page_footer %}
+  {% set hide_tabbar = true %}
+  {% include "product_counter/partials/page_footer.html" %}
+{% endblock %}

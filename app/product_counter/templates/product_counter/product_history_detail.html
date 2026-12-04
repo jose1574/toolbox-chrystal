@@ -6,36 +6,36 @@
 {% endblock %}
 
 {% block content %}
-<div class="m-wrap">
-  <header class="m-head">
+<div class="mf-shell">
+  <header class="mf-head">
     <div>
-      <h1 class="m-title">{{ product.description }}</h1>
-      <p class="m-sub"><span class="m-mono">{{ product.code }}</span> &middot; {{ unit }} &middot; {{ period.name }} &middot; {{ store.description if store else "—" }}</p>
+      <h1 class="mf-title">{{ product.description }}</h1>
+      <p class="mf-sub"><span class="mf-mono">{{ product.code }}</span> &middot; {{ unit }} &middot; {{ store.description if store else "—" }}</p>
     </div>
   </header>
 
-  <div class="m-box">
-    <ul class="m-list">
+  <div class="mf-surface">
+    <ul class="mf-list">
       {% for entry in entries %}
         {% set c = entry.count %}
-        <li class="m-row">
-          <div class="m-row__main">
-            <div class="m-row__title">{{ entry.user.description if entry.user else c.user_code }}</div>
-            <div class="m-row__meta">
-              <span class="m-mono">{{ c.count_date.strftime("%d/%m/%Y %H:%M") }}</span>
-              <span>&middot; Sistema {{ "%.2f"|format(c.system_qty) }}</span>
+        <li class="mf-row">
+          <div class="mf-row__main">
+            <div class="mf-row__name">{{ entry.user.description if entry.user else c.user_code }}</div>
+            <div class="mf-row__meta">
+              <span class="mf-mono">{{ c.count_date.strftime("%d/%m/%Y %H:%M") }}</span>
+              <span>&middot; Sist. {{ "%.2f"|format(c.system_qty) }}</span>
               {% if c.status == "RESOLVED" %}<span>&middot; Oficial</span>{% elif c.status == "SUPERSEDED" %}<span>&middot; Sustituido</span>{% endif %}
             </div>
           </div>
-          <div class="text-end">
-            <div class="m-mono fw-semibold">{{ "%.2f"|format(c.counted_qty) }}</div>
-            <div class="m-mono small {% if c.difference > 0 %}m-ok{% elif c.difference < 0 %}m-danger{% else %}m-faint{% endif %}">
+          <div class="text-end flex-shrink-0">
+            <div class="mf-mono fw-bold">{{ "%.2f"|format(c.counted_qty) }}</div>
+            <div class="mf-mono small {% if c.difference > 0 %}mf-ok{% elif c.difference < 0 %}mf-danger{% else %}mf-faint{% endif %}">
               {{ "%+.2f"|format(c.difference) }}
             </div>
           </div>
         </li>
       {% else %}
-        <li class="m-empty">Sin conteos registrados.</li>
+        <li class="mf-empty">Sin conteos registrados.</li>
       {% endfor %}
     </ul>
   </div>

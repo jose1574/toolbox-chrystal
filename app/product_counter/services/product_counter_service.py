@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta
 import re
 import uuid
 
-from sqlalchemy import case, func, or_, text
+from sqlalchemy import func, or_, text
 
 from app import db
 from app.models import (
@@ -2736,82 +2736,57 @@ def get_report_history(
     return entries, pagination, periods, get_stores()
 
 
-def list_count_history(
-    period_id, store_code, user_code="", department="", search="",
-    operation="", page=1, page_size=40
+def get_product_history(
+    period_id, store_code, user_code="", status_filter="", department="",
+    search="", page=1
 ):
-    """Historial de conteos: lo que ya se contó, del más reciente al más viejo.
-
-    Cada fila es el último conteo registrado por un usuario sobre un producto
-    en el período y depósito indicados. A diferencia del listado de "Por
-    contar" (que recorre todo el catálogo), aquí solo aparece lo que
-    realmente se contó.
-    """
-    latest = (
-        db.session.query(
-            ProductCounterCount.product_code.label("product_code"),
-            ProductCounterCount.user_code.label("user_code"),
-            func.max(ProductCounterCount.id).label("max_id"),
-        )
-        .filter(
-            ProductCounterCount.period_id == period_id,
-            ProductCounterCount.store_code == store_code,
-            ProductCounterCount.status.in_(["COUNTED", "RESOLVED"]),
-        )
-        .group_by(ProductCounterCount.product_code, ProductCounterCount.user_code)
-        .subquery()
-    )
-
-    query = (
-        db.session.query(ProductCounterCount, Product)
-        .join(latest, ProductCounterCount.id == latest.c.max_id)
-        .join(Product, Product.code == ProductCounterCount.product_code)
-    )
-    if user_code:
-        query = query.filter(ProductCounterCount.user_code == user_code)
+    """Listado de productos del historial, con último conteo y totales."""
+    query = Product.query.filter(Product.status == PRODUCT_ACTIVE_STATUS)
     if department:
         query = query.filter(Product.department == department)
     if search:
         term = f"%{search.strip()}%"
         query = query.filter(
-            or_(
-                Product.code.ilike(term),
-                Product.description.ilike(term),
-                Product.referenc.ilike(term),
-            )
+            or_(Product.code.ilike(term), Product.description.ilike(term),
+                Product.referenc.ilike(term))
         )
-    if operation == "load":
-        query = query.filter(ProductCounterCount.difference > 0)
-    elif operation == "download":
-        query = query.filter(ProductCounterCount.difference < 0)
-    elif operation == "none":
-        query = query.filter(ProductCounterCount.difference == 0)
 
-    totals_row = query.with_entities(
-        func.count(ProductCounterCount.id),
-        func.count(func.distinct(ProductCounterCount.product_code)),
-        func.coalesce(func.sum(case((ProductCounterCount.difference > 0, 1), else_=0)), 0),
-        func.coalesce(func.sum(case((ProductCounterCount.difference < 0, 1), else_=0)), 0),
-        func.coalesce(func.sum(case((ProductCounterCount.difference == 0, 1), else_=0)), 0),
-        func.coalesce(func.sum(ProductCounterCount.difference), 0),
-    ).one()
-    totals = {
-        "rows": int(totals_row[0] or 0),
-        "products": int(totals_row[1] or 0),
-        "positives": int(totals_row[2] or 0),
-        "negatives": int(totals_row[3] or 0),
-        "zeros": int(totals_row[4] or 0),
-        "sum_difference": float(totals_row[5] or 0),
-    }
+    count_query = ProductCounterCount.query.filter(
+        ProductCounterCount.period_id == period_id,
+        ProductCounterCount.store_code == store_code,
+        ProductCounterCount.status.in_(["COUNTED", "RESOLVED"]),
+    )
+    if user_code:
+        count_query = count_query.filter(ProductCounterCount.user_code == user_code)
+    counted_codes = count_query.with_entities(
+        ProductCounterCount.product_code
+    ).distinct().subquery()
+    if status_filter == "counted":
+        query = query.filter(Product.code.in_(counted_codes))
+    elif status_filter == "pending":
+        query = query.filter(~Product.code.in_(counted_codes))
 
-    pagination = query.order_by(
-        ProductCounterCount.count_date.desc(), ProductCounterCount.id.desc()
-    ).paginate(page=page, per_page=page_size, error_out=False)
-    pairs = pagination.items
-
-    counts = [count for count, _product in pairs]
-    products = [product for _count, product in pairs]
+    total_products = query.count()
+    pagination = query.order_by(Product.description).paginate(
+        page=page, per_page=40, error_out=False
+    )
+    products = pagination.items
     product_codes = [product.code for product in products]
+
+    counts_query = ProductCounterCount.query.filter(
+        ProductCounterCount.period_id == period_id,
+        ProductCounterCount.store_code == store_code,
+        ProductCounterCount.product_code.in_(product_codes or ["__none__"]),
+        ProductCounterCount.status.in_(["COUNTED", "RESOLVED"]),
+    )
+    if user_code:
+        counts_query = counts_query.filter(ProductCounterCount.user_code == user_code)
+    counts = counts_query.order_by(
+        ProductCounterCount.count_date.desc(), ProductCounterCount.id.desc()
+    ).all() if product_codes else []
+    latest = {}
+    for count in counts:
+        latest.setdefault(count.product_code, count)
 
     dept_map = {
         dept.code: dept.description
@@ -2835,18 +2810,47 @@ def list_count_history(
         user.code: user
         for user in User.query.filter(User.code.in_(user_codes)).all()
     } if user_codes else {}
-
     rows = [
         {
             "product": product,
-            "count": count,
-            "user": users.get(count.user_code),
-            "department": dept_map.get(product.department, "-"),
-            "unit": unit_map.get(product.code, "-"),
+            "department": dept_map.get(product.department, "—"),
+            "unit": unit_map.get(product.code, "—"),
+            "last_count": latest.get(product.code),
+            "last_user": users.get(latest[product.code].user_code)
+            if product.code in latest else None,
         }
-        for count, product in zip(counts, products)
+        for product in products
     ]
-    return rows, pagination, totals
+    counted_total = (
+        db.session.query(func.count(func.distinct(ProductCounterCount.product_code)))
+        .filter(
+            ProductCounterCount.period_id == period_id,
+            ProductCounterCount.store_code == store_code,
+            ProductCounterCount.status.in_(["COUNTED", "RESOLVED"]),
+        )
+        .filter(ProductCounterCount.user_code == user_code if user_code else True)
+        .scalar() or 0
+    )
+    overall_products = Product.query.filter(
+        Product.status == PRODUCT_ACTIVE_STATUS
+    ).count()
+    if department:
+        overall_products = Product.query.filter(
+            Product.status == PRODUCT_ACTIVE_STATUS,
+            Product.department == department,
+        ).count()
+    if search:
+        term = f"%{search.strip()}%"
+        overall_query = Product.query.filter(Product.status == PRODUCT_ACTIVE_STATUS)
+        overall_query = overall_query.filter(
+            or_(Product.code.ilike(term), Product.description.ilike(term),
+                Product.referenc.ilike(term))
+        )
+        if department:
+            overall_query = overall_query.filter(Product.department == department)
+        overall_products = overall_query.count()
+    return rows, pagination, overall_products, counted_total
+
 
 def get_product_count_history(product_code, period_id, store_code, user_code=""):
     product = Product.query.filter_by(code=product_code).first()

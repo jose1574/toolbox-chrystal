@@ -1,0 +1,26 @@
+<div class="mf-surface">
+  <div class="mf-surface__bar">
+    <span class="mf-mono">{{ pagination.total }} producto(s)</span>
+    <span>{{ store.description }}</span>
+  </div>
+  <ul class="mf-list">
+    {% for row in rows %}
+      {% include "product_counter/partials/free_item.html" %}
+    {% else %}
+      <li class="mf-empty">Sin productos con esos filtros.</li>
+    {% endfor %}
+  </ul>
+  {% if pagination.pages > 1 %}
+    <div class="mf-surface__bar" style="border-bottom: 0; border-top: 1px solid var(--mf-line);">
+      <span class="mf-mono">{{ pagination.page }} / {{ pagination.pages }}</span>
+      <div class="d-flex gap-2">
+        {% if pagination.has_prev %}
+          <a class="mf-btn mf-btn--sm" href="{{ url_for('product_counter.free_inventory', page=pagination.prev_num, **query_args) }}">Anterior</a>
+        {% endif %}
+        {% if pagination.has_next %}
+          <a class="mf-btn mf-btn--sm" href="{{ url_for('product_counter.free_inventory', page=pagination.next_num, **query_args) }}">Siguiente</a>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>

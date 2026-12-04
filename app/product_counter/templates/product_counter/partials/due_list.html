@@ -1,0 +1,38 @@
+<div class="mf-surface">
+  <div class="mf-surface__bar">
+    <span class="mf-mono">{{ stats.total }} producto(s)</span>
+    <span>{{ frequency_label }} ({{ stats.frequency_days }}d)</span>
+  </div>
+  <ul class="mf-list">
+    {% for row in rows %}
+      <li class="mf-row">
+        <div class="mf-row__main">
+          <div class="mf-row__name">{{ row.description }}</div>
+          <div class="mf-row__meta">
+            <span class="mf-mono">{{ row.code }}</span>
+            <span>&middot;</span>
+            {% if row.status == "never" %}<span class="mf-dot-tag mf-dot-tag--warn">Nunca</span>
+            {% elif row.status == "overdue" %}<span class="mf-dot-tag mf-dot-tag--danger">Vencido {{ row.days_left|abs }}d</span>
+            {% elif row.status == "soon" %}<span class="mf-dot-tag mf-dot-tag--info">En {{ row.days_left }}d</span>
+            {% else %}<span class="mf-dot-tag mf-dot-tag--ok">Al día</span>{% endif %}
+            {% if row.last_count %}<span>&middot; {{ row.last_count.strftime("%d/%m/%Y") }}</span>{% endif %}
+          </div>
+        </div>
+        <a href="{{ url_for('product_counter.due_count', product_code=row.code) }}" class="mf-btn mf-btn--primary mf-btn--sm">
+          Contar ya
+        </a>
+      </li>
+    {% else %}
+      <li class="mf-empty">Sin productos en este estado.</li>
+    {% endfor %}
+  </ul>
+  {% if stats.pages > 1 %}
+    <div class="mf-surface__bar" style="border-bottom: 0; border-top: 1px solid var(--mf-line);">
+      <span class="mf-mono">{{ stats.page }} / {{ stats.pages }}</span>
+      <div class="d-flex gap-2">
+        {% if stats.page > 1 %}<a class="mf-btn mf-btn--sm" href="{{ url_for('product_counter.due', status=status_filter, q=search, page=stats.page - 1) }}">Anterior</a>{% endif %}
+        {% if stats.page < stats.pages %}<a class="mf-btn mf-btn--sm" href="{{ url_for('product_counter.due', status=status_filter, q=search, page=stats.page + 1) }}">Siguiente</a>{% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>

@@ -1,3 +1,11 @@
 {% include "product_counter/partials/order_count_detail.html" %}
 {% set oob = true %}
 {% include "product_counter/partials/order_count_item.html" %}
+{% set pct = (counted_items * 100 // total_items) if total_items else 0 %}
+<div class="mf-bar-thin__fill" id="pc-order-progress-bar" hx-swap-oob="outerHTML" style="width: {{ pct }}%"></div>
+<span class="mf-mono" id="pc-order-count-label" hx-swap-oob="outerHTML">{{ counted_items }} / {{ total_items }}</span>
+{% if can_submit and order.status in ("PENDING", "IN_PROGRESS") %}
+  <button type="submit" id="pc-order-submit-btn" hx-swap-oob="outerHTML" class="mf-btn mf-btn--primary w-100" {% if not ready_to_submit %}disabled{% endif %}>
+    {% if ready_to_submit %}Enviar al supervisor{% else %}{{ submit_reason }}{% endif %}
+  </button>
+{% endif %}

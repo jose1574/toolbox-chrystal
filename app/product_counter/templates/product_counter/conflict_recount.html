@@ -2,39 +2,44 @@
 {% block title %}Reconteo oficial{% endblock %}
 
 {% block page_header %}
-  {% set narrow_top = true %}
+  {% set focus_mode = true %}
   {% include "product_counter/partials/page_header.html" %}
 {% endblock %}
 
 {% block content %}
-<div class="m-wrap--narrow">
-  <header class="m-head">
+<div class="mf-shell--focus">
+  <header class="mf-head">
     <div>
-      <h1 class="m-title">{{ product.description if product else conflict.product_code }}</h1>
-      <p class="m-sub"><span class="m-mono">{{ conflict.product_code }}</span> &middot; {{ order.code }} &middot; Depósito {{ order.store_code }}</p>
+      <h1 class="mf-title">{{ product.description if product else conflict.product_code }}</h1>
+      <p class="mf-sub"><span class="mf-mono">{{ conflict.product_code }}</span> &middot; {{ order.code }} &middot; Dep. {{ order.store_code }}</p>
     </div>
   </header>
 
-  <div class="m-metrics">
-    <span><strong>{{ "%.2f"|format(first_count.counted_qty) }}</strong> #1 {{ first_user.description if first_user else first_count.user_code }}</span>
-    <span><strong>{{ "%.2f"|format(second_count.counted_qty) }}</strong> #2 {{ second_user.description if second_user else second_count.user_code }}</span>
+  <div class="mf-metrics">
+    <span><strong>{{ "%.2f"|format(first_count.counted_qty) }}</strong> #1 {{ first_count.user_code }}</span>
+    <span><strong>{{ "%.2f"|format(second_count.counted_qty) }}</strong> #2 {{ second_count.user_code }}</span>
     <span><strong>{{ "%.2f"|format(system_qty) }}</strong> sistema</span>
   </div>
 
   {% if is_open %}
     <form method="post" action="{{ url_for('product_counter.conflict_recount', conflict_id=conflict.id) }}">
-      <label class="small m-muted d-block mb-1" for="resolved-qty">Cantidad oficial ({{ unit }})</label>
-      <input class="m-underline-input m-mono mb-4" type="number" step="any" min="0"
+      <label class="small mf-muted d-block mb-1" for="resolved-qty">Cantidad oficial ({{ unit }})</label>
+      <input class="mf-underline mf-mono mb-4" type="number" step="any" min="0"
              id="resolved-qty" name="resolved_qty" inputmode="decimal" required autofocus placeholder="0.00">
-      <div class="d-flex justify-content-end gap-2">
-        <a href="{{ url_for('product_counter.conflicts') }}" class="m-btn m-btn--text">Cancelar</a>
-        <button type="submit" class="m-btn m-btn--primary" onclick="return confirm('¿Confirmar cantidad oficial?');">Confirmar</button>
+      <div class="mf-action-dock">
+        <div class="mf-action-dock__inner">
+          <a href="{{ url_for('product_counter.conflicts') }}" class="mf-btn mf-btn--soft">Cancelar</a>
+          <button type="submit" class="mf-btn mf-btn--primary flex-grow-1" onclick="return confirm('¿Confirmar cantidad oficial?');">Confirmar reconteo</button>
+        </div>
       </div>
     </form>
   {% else %}
-    <div class="m-note">Resuelto con cantidad oficial <strong class="m-mono m-ok">{{ "%.2f"|format(conflict.resolved_qty) }} {{ unit }}</strong>.</div>
+    <div class="mf-note">Resuelto con cantidad oficial <strong class="mf-mono mf-ok">{{ "%.2f"|format(conflict.resolved_qty) }} {{ unit }}</strong>.</div>
   {% endif %}
 </div>
 {% endblock %}
 
-{% block page_footer %}{% include "product_counter/partials/page_footer.html" %}{% endblock %}
+{% block page_footer %}
+  {% set hide_tabbar = true %}
+  {% include "product_counter/partials/page_footer.html" %}
+{% endblock %}

@@ -1,23 +1,23 @@
 {% set item_user = request.args.get("user") or current_user.code %}
 <li id="{{ row.row_id }}" {% if oob is defined and oob %}hx-swap-oob="outerHTML"{% endif %}>
   <button type="button" data-product-code="{{ row.product.code }}"
-          class="m-row m-row--click"
+          class="mf-row mf-row--tap"
           data-bs-toggle="modal" data-bs-target="#pc-detail-modal"
           hx-get="{{ url_for('product_counter.free_inventory_product', product_code=row.product.code, user=item_user) }}"
           hx-target="#pc-detail-body" hx-swap="innerHTML">
-    <div class="m-row__main">
-      <div class="m-row__title text-truncate">{{ row.product.description }}</div>
-      <div class="m-row__meta">
-        <span class="m-mono">{{ row.product.code }}</span>
+    <div class="mf-row__main">
+      <div class="mf-row__name">{{ row.product.description }}</div>
+      <div class="mf-row__meta">
+        <span class="mf-mono">{{ row.product.code }}</span>
         {% if row.department_label %}<span>&middot; {{ row.department_label }}</span>{% endif %}
         {% if item_user == "all" and row.count %}<span>&middot; {{ row.count.user_code }}</span>{% endif %}
       </div>
     </div>
     <div class="flex-shrink-0">
       {% if row.counted_qty is not none %}
-        <span class="m-mono m-ok fw-semibold">{{ "%.2f"|format(row.counted_qty) }}</span>
+        <span class="mf-pill-qty mf-pill-qty--done">{{ "%.2f"|format(row.counted_qty) }}</span>
       {% else %}
-        <span class="small m-faint">Contar</span>
+        <span class="mf-pill-qty">Contar</span>
       {% endif %}
     </div>
   </button>

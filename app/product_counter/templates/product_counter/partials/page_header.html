@@ -1,39 +1,36 @@
-{# Cabecera ultra-minimalista: cero barra de ruta (breadcrumbs), cero dock redundante. #}
+{# Barra superior compacta sin breadcrumbs + notificaciones toast #}
 {% set ep = request.endpoint or '' %}
 {% with messages = get_flashed_messages(with_categories=true) %}
   {% if messages %}
-    <div class="m-toasts" aria-live="polite">
+    <div class="mf-toasts" aria-live="polite">
       {% for category, message in messages %}
-        {% set tone = category if category in ['success','warning','danger','info'] else 'info' %}
-        <div class="m-toast m-toast--{{ tone }}" role="alert">
-          <span class="d-inline-flex align-items-center gap-2">
-            <span class="m-toast__dot" aria-hidden="true"></span>
-            <span>{{ message }}</span>
-          </span>
-          <button type="button" class="m-toast__x" onclick="this.closest('.m-toast').remove()" aria-label="Cerrar">&times;</button>
+        <div class="mf-toast" role="alert">
+          <span>{{ message }}</span>
+          <button type="button" class="mf-toast__x" onclick="this.closest('.mf-toast').remove()" aria-label="Cerrar">&times;</button>
         </div>
       {% endfor %}
     </div>
   {% endif %}
 {% endwith %}
 
-{% set top_mod = 'm-top--narrow' if narrow_top is defined and narrow_top else ('m-top--wizard' if wizard_top is defined and wizard_top else '') %}
-<div class="m-top {{ top_mod }}">
+<div class="mf-topbar {{ 'mf-topbar--focus' if focus_mode is defined and focus_mode else '' }}">
   {% if ep == 'product_counter.panel' %}
-    <span class="m-role">{{ period.name if period else '' }}</span>
+    <span class="small mf-faint fw-medium">{{ period.name if period else '' }}</span>
   {% elif ep == 'product_counter.order_detail' %}
-    <a href="{{ url_for('product_counter.order_history') }}" class="m-back">&larr; Órdenes</a>
+    <a href="{{ url_for('product_counter.order_history') }}" class="mf-back">&larr; Órdenes</a>
   {% elif ep == 'product_counter.report_detail' %}
-    <a href="{{ url_for('product_counter.reports') }}" class="m-back">&larr; Reportes</a>
+    <a href="{{ url_for('product_counter.reports') }}" class="mf-back">&larr; Reportes</a>
   {% elif ep == 'product_counter.conflict_recount' %}
-    <a href="{{ url_for('product_counter.conflicts') }}" class="m-back">&larr; Conflictos</a>
+    <a href="{{ url_for('product_counter.conflicts') }}" class="mf-back">&larr; Conflictos</a>
   {% elif ep == 'product_counter.product_history_detail' %}
-    <a href="{{ url_for('product_counter.history') }}" class="m-back">&larr; Historial</a>
+    <a href="{{ url_for('product_counter.history') }}" class="mf-back">&larr; Historial</a>
   {% elif ep == 'product_counter.free_inventory_summary' %}
-    <a href="{{ url_for('product_counter.free_inventory') }}" class="m-back">&larr; Conteo libre</a>
+    <a href="{{ url_for('product_counter.free_inventory') }}" class="mf-back">&larr; Conteo libre</a>
   {% else %}
-    <a href="{{ url_for('product_counter.panel') }}" class="m-back">&larr; Inicio</a>
+    <a href="{{ url_for('product_counter.panel') }}" class="mf-back">&larr; Inicio</a>
   {% endif %}
 
-  <span class="m-role">{{ role_label }}</span>
+  <div class="mf-top-right">
+    <span class="mf-role">{{ role_label }}</span>
+  </div>
 </div>

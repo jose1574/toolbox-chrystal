@@ -6,86 +6,96 @@
 {% endblock %}
 
 {% block content %}
-<div class="m-wrap">
-  <header class="m-head">
+<div class="mf-shell" style="padding-bottom: calc(6rem + env(safe-area-inset-bottom));">
+  <header class="mf-head">
     <div>
-      <h1 class="m-title">{{ order.name if order else "Conteo libre" }}</h1>
-      <p class="m-sub">
-        <span class="m-mono">{{ report.code }}</span>
-        &middot; <span class="m-status {% if report.status == 'PENDING_REVIEW' %}m-status--warn{% elif report.status == 'APPROVED' %}m-status--ok{% elif report.status == 'RETURNED' %}m-status--danger{% endif %}">{{ status_label }}</span>
+      <h1 class="mf-title">{{ order.name if order else "Conteo libre" }}</h1>
+      <p class="mf-sub">
+        <span class="mf-mono">{{ report.code }}</span>
+        &middot; <span class="mf-dot-tag {% if report.status == 'PENDING_REVIEW' %}mf-dot-tag--warn{% elif report.status == 'APPROVED' %}mf-dot-tag--ok{% elif report.status == 'RETURNED' %}mf-dot-tag--danger{% endif %}">{{ status_label }}</span>
         &middot; {{ store.description if store else report.store_code }}
-        &middot; {{ creator.description if creator else report.created_by }}
       </p>
     </div>
-    <a href="{{ url_for('product_counter.report_pdf', report_id=report.id) }}" target="_blank" rel="noopener" class="m-btn m-btn--sm">PDF Carta</a>
+    <a href="{{ url_for('product_counter.report_pdf', report_id=report.id) }}" target="_blank" rel="noopener" class="mf-btn mf-btn--soft mf-btn--sm">PDF Carta</a>
   </header>
 
   {% if report.status == "PENDING_REVIEW" and (report.load_operation_correlative or report.download_operation_correlative) %}
-    <div class="m-note">
+    <div class="mf-note">
       <span>
-        {% if report.load_operation_correlative %}Carga pendiente <span class="m-mono">#{{ report.load_operation_correlative }}</span>{% endif %}
+        {% if report.load_operation_correlative %}Carga #{{ report.load_operation_correlative }}{% endif %}
         {% if report.load_operation_correlative and report.download_operation_correlative %} &middot; {% endif %}
-        {% if report.download_operation_correlative %}Descarga pendiente <span class="m-mono">#{{ report.download_operation_correlative }}</span>{% endif %}
+        {% if report.download_operation_correlative %}Descarga #{{ report.download_operation_correlative }}{% endif %}
       </span>
     </div>
   {% elif report.status == "APPROVED" %}
-    <div class="m-note">Aprobado por {{ reviewer.description if reviewer else report.reviewed_by }} &middot; {{ report.reviewed_at.strftime("%d/%m/%Y %H:%M") if report.reviewed_at else "" }}</div>
+    <div class="mf-note">Aprobado por {{ reviewer.description if reviewer else report.reviewed_by }}</div>
   {% elif report.status == "RETURNED" %}
-    <div class="m-note"><span class="m-danger">Devuelto: {{ report.return_reason }}</span></div>
+    <div class="mf-note"><span class="mf-danger">Devuelto: {{ report.return_reason }}</span></div>
   {% endif %}
 
-  <div class="m-metrics">
+  <div class="mf-metrics">
     <span><strong>{{ counts|length }}</strong> productos</span>
-    <span><strong class="m-ok">{{ summary.positives|length }}</strong> sobrantes</span>
-    <span><strong class="m-danger">{{ summary.negatives|length }}</strong> faltantes</span>
+    <span><strong class="mf-ok">{{ summary.positives|length }}</strong> sobrantes</span>
+    <span><strong class="mf-danger">{{ summary.negatives|length }}</strong> faltantes</span>
     <span><strong>{{ summary.zeros|length }}</strong> exactos</span>
   </div>
 
-  <div class="m-box mb-4">
-    <div class="table-responsive">
-      <table class="m-table">
-        <thead>
-          <tr><th>Producto</th><th>Contó</th><th class="text-end">Sistema</th><th class="text-end">Contado</th><th class="text-end">Dif.</th></tr>
-        </thead>
-        <tbody>
-          {% for count in counts %}
-            {% set p = products.get(count.product_code) %}
-            <tr>
-              <td>
-                <div>{{ p.description if p else "—" }}</div>
-                <div class="m-mono m-faint small">{{ count.product_code }} &middot; {{ units.get(count.product_code, "—") }}</div>
-              </td>
-              <td class="small m-muted">{{ count_users.get(count.user_code).description if count_users.get(count.user_code) else count.user_code }}</td>
-              <td class="text-end m-mono">{{ "%.2f"|format(count.system_qty) }}</td>
-              <td class="text-end m-mono">{{ "%.2f"|format(count.counted_qty) }}</td>
-              <td class="text-end m-mono {% if count.difference > 0 %}m-ok{% elif count.difference < 0 %}m-danger{% else %}m-faint{% endif %}">
-                {{ "%+.2f"|format(count.difference) }}
-              </td>
-            </tr>
-          {% else %}
-            <tr><td colspan="5" class="m-empty">Sin productos.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+  <div class="mf-surface">
+    <ul class="mf-list">
+      {% for count in counts %}
+        {% set p = products.get(count.product_code) %}
+        <li class="mf-row">
+          <div class="mf-row__main">
+            <div class="mf-row__name">{{ p.description if p else "—" }}</div>
+            <div class="mf-row__meta">
+              <span class="mf-mono">{{ count.product_code }}</span>
+              <span>&middot; Sist: <span class="mf-mono">{{ "%.2f"|format(count.system_qty) }}</span></span>
+              <span>&middot; Cont: <strong class="mf-mono text-body">{{ "%.2f"|format(count.counted_qty) }}</strong></span>
+              <span>&middot; {{ count_users.get(count.user_code).description if count_users.get(count.user_code) else count.user_code }}</span>
+            </div>
+          </div>
+          <span class="mf-mono fw-bold {% if count.difference > 0 %}mf-ok{% elif count.difference < 0 %}mf-danger{% else %}mf-faint{% endif %}">
+            {{ "%+.2f"|format(count.difference) }}
+          </span>
+        </li>
+      {% else %}
+        <li class="mf-empty">Sin productos.</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+
+{% if can_review and report.status == "PENDING_REVIEW" %}
+  <div class="mf-action-dock mf-action-dock--wide">
+    <div class="mf-action-dock__inner">
+      <button type="button" class="mf-btn mf-btn--danger" data-bs-toggle="modal" data-bs-target="#mf-return-sheet">
+        Devolver
+      </button>
+      <form method="post" action="{{ url_for('product_counter.report_approve', report_id=report.id) }}" class="m-0 flex-grow-1"
+            onsubmit="return confirm('¿Aprobar y aplicar ajustes en Chyrstal?');">
+        <button type="submit" class="mf-btn mf-btn--primary w-100">Aprobar y aplicar</button>
+      </form>
     </div>
   </div>
 
-  {% if can_review and report.status == "PENDING_REVIEW" %}
-    <div class="d-flex flex-column gap-3">
-      <form method="post" action="{{ url_for('product_counter.report_approve', report_id=report.id) }}"
-            onsubmit="return confirm('¿Aprobar y aplicar ajustes en Chyrstal?');">
-        <button type="submit" class="m-btn m-btn--primary m-btn--lg">Aprobar y aplicar en Chyrstal</button>
+  <div class="modal fade mf-sheet" id="mf-return-sheet" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <form class="modal-content" method="post" action="{{ url_for('product_counter.report_return', report_id=report.id) }}">
+        <div class="modal-header">
+          <span class="fw-semibold">Devolver reporte</span>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body d-flex flex-column gap-3">
+          <textarea class="mf-input" name="return_reason" rows="3" required maxlength="2000" placeholder="Indica qué debe revisarse o recontarse..."></textarea>
+          <button type="submit" class="mf-btn mf-btn--danger mf-btn--lg w-100">Confirmar devolución</button>
+        </div>
       </form>
-      <details class="m-fold mt-0">
-        <summary>Devolver reporte</summary>
-        <form method="post" action="{{ url_for('product_counter.report_return', report_id=report.id) }}" class="pt-2">
-          <textarea class="m-input mb-2" name="return_reason" rows="2" required maxlength="2000" placeholder="Motivo de devolución..."></textarea>
-          <button type="submit" class="m-btn m-btn--danger m-btn--sm" onclick="return confirm('¿Devolver este reporte?');">Confirmar devolución</button>
-        </form>
-      </details>
     </div>
-  {% endif %}
-</div>
+  </div>
+{% endif %}
 {% endblock %}
 
-{% block page_footer %}{% include "product_counter/partials/page_footer.html" %}{% endblock %}
+{% block page_footer %}
+  {% set hide_tabbar = can_review and report.status == "PENDING_REVIEW" %}
+  {% include "product_counter/partials/page_footer.html" %}
+{% endblock %}

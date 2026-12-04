@@ -1,0 +1,42 @@
+<div class="mf-metrics">
+  <span><strong class="mf-ok">{{ counted_total }}</strong> contados</span>
+  <span><strong class="mf-warn">{{ pending_total }}</strong> pendientes</span>
+  <span><strong>{{ total_products }}</strong> total</span>
+</div>
+
+<div class="mf-surface">
+  <div class="mf-list">
+    {% for row in rows %}
+      {% set p = row.product %}
+      <a class="mf-row mf-row--tap"
+         href="{{ url_for('product_counter.product_history_detail', product_code=p.code, period=selected_period, store=selected_store, user=selected_user) }}">
+        <div class="mf-row__main">
+          <div class="mf-row__name">{{ p.description }}</div>
+          <div class="mf-row__meta">
+            <span class="mf-mono">{{ p.code }}</span>
+            <span>&middot; {{ row.department }}</span>
+          </div>
+        </div>
+        <div class="text-end flex-shrink-0">
+          {% if row.last_count %}
+            <span class="mf-dot-tag mf-dot-tag--ok">Contado</span>
+            <div class="mf-mono mf-faint small">{{ row.last_count.count_date.strftime("%d/%m/%Y") }}</div>
+          {% else %}
+            <span class="small mf-faint">Pendiente</span>
+          {% endif %}
+        </div>
+      </a>
+    {% else %}
+      <div class="mf-empty">Sin resultados.</div>
+    {% endfor %}
+  </div>
+  {% if pagination.pages > 1 %}
+    <div class="mf-surface__bar" style="border-bottom: 0; border-top: 1px solid var(--mf-line);">
+      <span class="mf-mono">{{ pagination.page }} / {{ pagination.pages }}</span>
+      <div class="d-flex gap-2">
+        {% if pagination.has_prev %}<a class="mf-btn mf-btn--sm" href="{{ url_for('product_counter.history', page=pagination.prev_num, period=selected_period, store=selected_store, user=selected_user, status=status_filter, department=department, q=search) }}">Anterior</a>{% endif %}
+        {% if pagination.has_next %}<a class="mf-btn mf-btn--sm" href="{{ url_for('product_counter.history', page=pagination.next_num, period=selected_period, store=selected_store, user=selected_user, status=status_filter, department=department, q=search) }}">Siguiente</a>{% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>

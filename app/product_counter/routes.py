@@ -20,6 +20,30 @@ STORE_SESSION_KEY = "product_counter_store"
 FOCUS_PRODUCT_SESSION_KEY = "product_counter_focus_product"
 
 
+def _find_next_pending_code(rows, current_code):
+    """Encuentra el siguiente producto pendiente y editable tras current_code."""
+    if not rows:
+        return None
+    codes = [r["product"].code for r in rows]
+    try:
+        idx = codes.index(current_code)
+    except ValueError:
+        idx = -1
+    ordered = rows[idx + 1:] + rows[:max(idx, 0)]
+    for candidate in ordered:
+        if (
+            candidate["product"].code != current_code
+            and candidate.get("editable")
+            and candidate["item"].status != "COUNTED"
+        ):
+            return candidate["product"].code
+    return None
+
+
+def _is_partial_htmx():
+    return bool(request.headers.get("HX-Request")) and request.args.get("partial") == "1"
+
+
 def _page_context(**extra):
     """Contexto compartido: rol actual, período activo y etiquetas."""
     period = service.get_or_create_active_period(current_user.code)
@@ -168,8 +192,13 @@ def due():
         page = 1
 
     rows, stats = service.list_due_products(status_filter, search, page)
+    template_name = (
+        "product_counter/partials/due_list.html"
+        if _is_partial_htmx()
+        else "product_counter/due.html"
+    )
     return render_template(
-        "product_counter/due.html",
+        template_name,
         **_page_context(
             period=period,
             rows=rows,
@@ -312,8 +341,13 @@ def free_inventory():
         "q": search,
     }
 
+    template_name = (
+        "product_counter/partials/free_list.html"
+        if _is_partial_htmx()
+        else "product_counter/free_inventory.html"
+    )
     return render_template(
-        "product_counter/free_inventory.html",
+        template_name,
         **_page_context(
             rows=rows,
             pagination=pagination,
@@ -419,9 +453,14 @@ def free_inventory_count():
             row=row, store=service.get_store(store_code), notice=None,
         )
 
+    draft = service.get_draft_report(current_user.code, period, store_code)
+    draft_count = len(service.get_report_counts(draft)) if draft else 0
     return render_template(
         "product_counter/partials/free_count_response.html",
-        row=row, store=service.get_store(store_code), notice="Conteo guardado.",
+        row=row,
+        store=service.get_store(store_code),
+        draft_count=draft_count,
+        notice="Conteo guardado.",
     )
 
 
@@ -442,9 +481,14 @@ def free_inventory_count_delete():
     except ValueError:
         return ("", 400)
 
+    draft = service.get_draft_report(current_user.code, period, store_code)
+    draft_count = len(service.get_report_counts(draft)) if draft else 0
     return render_template(
         "product_counter/partials/free_count_response.html",
-        row=row, store=service.get_store(store_code), notice="Conteo quitado.",
+        row=row,
+        store=service.get_store(store_code),
+        draft_count=draft_count,
+        notice="Conteo quitado.",
     )
 
 
@@ -557,8 +601,13 @@ def order_history():
         search=search,
     )
 
+    template_name = (
+        "product_counter/partials/orders_history_list.html"
+        if _is_partial_htmx()
+        else "product_counter/orders.html"
+    )
     return render_template(
-        "product_counter/orders.html",
+        template_name,
         **_page_context(
             period=period,
             orders_list=orders_list,
@@ -732,33 +781,60 @@ def order_count(order_id):
     if order is None:
         return ("", 403)
 
+    is_sup = service.is_supervisor(current_user)
     product_code = request.form.get("product_code") or ""
     counted_raw = request.form.get("counted_qty") or ""
     observation = request.form.get("observation") or ""
+    save_and_next = request.form.get("action") == "next"
 
     try:
-        row = service.save_order_count(
+        saved_row = service.save_order_count(
             order, current_user.code, product_code, counted_raw, observation
         )
     except ValueError as exc:
-        # Devuelve la fila con el error
-        rows = service.get_order_rows(
-            order, current_user.code, service.is_supervisor(current_user)
-        )
-        row = next((r for r in rows if r["product"].code == product_code), None)
-        if row is None:
+        rows = service.get_order_rows(order, current_user.code, is_sup)
+        saved_row = next((r for r in rows if r["product"].code == product_code), None)
+        if saved_row is None:
             return ("", 400)
-        row["error"] = str(exc)
+        saved_row["error"] = str(exc)
 
-    if row is None:
+    if saved_row is None:
         return ("", 400)
+
+    all_rows = service.get_order_rows(order, current_user.code, is_sup)
+    counted_items = sum(1 for r in all_rows if r["item"].status == "COUNTED")
+    total_items = len(all_rows)
+    ready, reason = service.order_ready_to_submit(order)
+    store = service.get_store(order.store_code)
+
+    detail_row = saved_row
+    close_after = not saved_row.get("error")
+    notice_msg = "Conteo guardado." if not saved_row.get("error") else None
+    next_code = _find_next_pending_code(all_rows, product_code)
+
+    if save_and_next and not saved_row.get("error") and next_code:
+        next_row = next((r for r in all_rows if r["product"].code == next_code), None)
+        if next_row is not None:
+            detail_row = next_row
+            close_after = False
+            notice_msg = f"Guardado {product_code}. Siguiente pendiente:"
+            next_code = _find_next_pending_code(all_rows, next_row["product"].code)
+
     return render_template(
         "product_counter/partials/order_count_response.html",
-        row=row,
+        row=saved_row,
+        detail_row=detail_row,
         order=order,
-        can_manage=service.is_supervisor(current_user),
-        store=service.get_store(order.store_code),
-        notice="Conteo guardado." if not row.get("error") else None,
+        can_manage=is_sup,
+        can_submit=is_sup or order.assigned_to == current_user.code,
+        store=store,
+        next_product_code=next_code,
+        close_after_save=close_after,
+        counted_items=counted_items,
+        total_items=total_items,
+        ready_to_submit=ready,
+        submit_reason=reason,
+        notice=notice_msg,
     )
 
 
@@ -770,9 +846,8 @@ def order_product_detail(order_id, product_code):
     if order is None:
         return ("", 403)
 
-    rows = service.get_order_rows(
-        order, current_user.code, service.is_supervisor(current_user)
-    )
+    is_sup = service.is_supervisor(current_user)
+    rows = service.get_order_rows(order, current_user.code, is_sup)
     row = next((item for item in rows if item["product"].code == product_code), None)
     if row is None:
         return ("Producto no encontrado en la orden.", 404)
@@ -780,8 +855,10 @@ def order_product_detail(order_id, product_code):
         "product_counter/partials/order_count_detail.html",
         row=row,
         order=order,
-        can_manage=service.is_supervisor(current_user),
+        can_manage=is_sup,
         store=service.get_store(order.store_code),
+        next_product_code=_find_next_pending_code(rows, product_code),
+        close_after_save=False,
     )
 
 
@@ -1220,23 +1297,30 @@ def history():
         store_code = stores[0].code
     raw_user = request.args.get("user")
     user_filter = "" if raw_user == "all" else (raw_user or current_user.code)
-    operation = (request.args.get("operation") or "").strip()
+    status_filter = (request.args.get("status") or "").strip()
     department = (request.args.get("department") or "").strip()
     search = (request.args.get("q") or "").strip()
-    rows, pagination, totals = service.list_count_history(
-        period_id, store_code, user_filter, department, search, operation, page
+    rows, pagination, total_products, counted_total = service.get_product_history(
+        period_id, store_code, user_filter, status_filter, department, search, page
     )
     count_users = service.get_count_users(period_id, store_code, current_user.code)
+    template_name = (
+        "product_counter/partials/history_products_list.html"
+        if _is_partial_htmx()
+        else "product_counter/history_products.html"
+    )
     return render_template(
-        "product_counter/history_products.html",
+        template_name,
         **_page_context(
-            period=period, rows=rows, pagination=pagination, totals=totals,
+            period=period, rows=rows, pagination=pagination,
+            total_products=total_products, counted_total=counted_total,
+            pending_total=max(total_products - counted_total, 0),
             periods=ProductCounterPeriod.query.order_by(
                 ProductCounterPeriod.date_from.desc()
             ).all(),
             stores=stores, count_users=count_users,
             selected_period=period_id, selected_store=store_code,
-            selected_user=user_filter or "all", operation=operation,
+            selected_user=user_filter or "all", status_filter=status_filter,
             department=department, search=search, departments=service.get_departments(),
             is_supervisor_page=is_sup,
         ),

@@ -1,52 +1,49 @@
 {% extends "base.html" %}
-{% block title %}Resolver conflictos{% endblock %}
+{% block title %}Conflictos{% endblock %}
 
 {% block page_header %}
   {% include "product_counter/partials/page_header.html" %}
 {% endblock %}
 
 {% block content %}
-<div class="m-wrap">
-  <header class="m-head">
+<div class="mf-shell">
+  <header class="mf-head">
     <div>
-      <h1 class="m-title">Resolver conflictos</h1>
-      <p class="m-sub">Conteos distintos sobre un mismo producto en una orden.</p>
+      <h1 class="mf-title">Conflictos</h1>
+      <p class="mf-sub">Diferencias entre dos conteos de una misma orden.</p>
     </div>
   </header>
 
-  <div class="m-filters">
-    <a class="m-filter {% if not status_filter %}is-active{% endif %}" href="{{ url_for('product_counter.conflicts') }}">Todos <span class="m-filter__n">{{ conflict_counts.values()|sum }}</span></a>
+  <div class="mf-chips mb-3">
+    <a class="mf-chip {% if not status_filter %}is-active{% endif %}" href="{{ url_for('product_counter.conflicts') }}">Todos <span class="mf-chip__n">{{ conflict_counts.values()|sum }}</span></a>
     {% for code, label in conflict_statuses.items() %}
-      <a class="m-filter {% if status_filter == code %}is-active{% endif %}" href="{{ url_for('product_counter.conflicts', status=code) }}">{{ label }} <span class="m-filter__n">{{ conflict_counts.get(code, 0) }}</span></a>
+      <a class="mf-chip {% if status_filter == code %}is-active{% endif %}" href="{{ url_for('product_counter.conflicts', status=code) }}">{{ label }} <span class="mf-chip__n">{{ conflict_counts.get(code, 0) }}</span></a>
     {% endfor %}
   </div>
 
-  <div class="m-box">
-    <ul class="m-list">
+  <div class="mf-surface">
+    <ul class="mf-list">
       {% for entry in conflicts_list %}
         {% set c = entry.conflict %}
-        <li class="m-row">
-          <div class="m-row__main">
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-              <span class="m-row__title text-truncate">{% if entry.product %}{{ entry.product.description }}{% else %}{{ c.product_code }}{% endif %}</span>
-              <span class="m-mono m-faint small">{{ entry.order.code }}</span>
-              <span class="m-status {% if c.status == 'OPEN' %}m-status--danger{% else %}m-status--ok{% endif %}">{{ entry.status_label }}</span>
+        <li class="mf-row">
+          <div class="mf-row__main">
+            <div class="mf-row__name">{% if entry.product %}{{ entry.product.description }}{% else %}{{ c.product_code }}{% endif %}</div>
+            <div class="mf-row__meta">
+              <span class="mf-mono">{{ entry.order.code }}</span>
+              <span class="mf-dot-tag {% if c.status == 'OPEN' %}mf-dot-tag--danger{% else %}mf-dot-tag--ok{% endif %}">{{ entry.status_label }}</span>
             </div>
-            <div class="m-row__meta">
-              <span class="m-mono">{{ c.product_code }}</span>
-              <span>&middot; #1 {{ entry.first_count.user_code if entry.first_count else '?' }}: <strong class="m-mono">{{ "%.2f"|format(entry.first_count.counted_qty) if entry.first_count else '—' }}</strong></span>
-              <span>&middot; #2 {{ entry.second_count.user_code if entry.second_count else '?' }}: <strong class="m-mono">{{ "%.2f"|format(entry.second_count.counted_qty) if entry.second_count else '—' }}</strong></span>
-              {% if c.status != "OPEN" %}
-                <span>&middot; Oficial: <strong class="m-mono m-ok">{{ "%.2f"|format(c.resolved_qty) }}</strong></span>
-              {% endif %}
+            <div class="mf-row__meta">
+              <span>#1: <strong class="mf-mono text-body">{{ "%.2f"|format(entry.first_count.counted_qty) if entry.first_count else '—' }}</strong></span>
+              <span>&middot; #2: <strong class="mf-mono text-body">{{ "%.2f"|format(entry.second_count.counted_qty) if entry.second_count else '—' }}</strong></span>
+              {% if c.status != "OPEN" %}<span>&middot; Oficial: <strong class="mf-mono mf-ok">{{ "%.2f"|format(c.resolved_qty) }}</strong></span>{% endif %}
             </div>
           </div>
           {% if c.status == "OPEN" %}
-            <a href="{{ url_for('product_counter.conflict_recount', conflict_id=c.id) }}" class="m-btn m-btn--primary m-btn--sm">Recontar</a>
+            <a href="{{ url_for('product_counter.conflict_recount', conflict_id=c.id) }}" class="mf-btn mf-btn--primary mf-btn--sm">Recontar</a>
           {% endif %}
         </li>
       {% else %}
-        <li class="m-empty">Sin conflictos.</li>
+        <li class="mf-empty">Sin conflictos.</li>
       {% endfor %}
     </ul>
   </div>

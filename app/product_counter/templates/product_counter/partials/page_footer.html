@@ -1,30 +1,123 @@
+{% set ep = request.endpoint or '' %}
+{% if not (hide_tabbar is defined and hide_tabbar) %}
+{# Barra inferior fija en zona del pulgar (solo celular/tablet) #}
+<nav class="mf-tabbar" aria-label="Navegación rápida">
+  <a href="{{ url_for('product_counter.panel') }}"
+     class="mf-tabbar__item {% if ep == 'product_counter.panel' %}is-active{% endif %}">
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6h-5v6H4a1 1 0 01-1-1v-9.5z"/></svg>
+    <span>Inicio</span>
+  </a>
+  <a href="{{ url_for('product_counter.order_history') }}"
+     class="mf-tabbar__item {% if ep in ('product_counter.order_history', 'product_counter.order_detail', 'product_counter.orders') %}is-active{% endif %}">
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5h6M9 12h6M9 16h4"/></svg>
+    <span>Órdenes</span>
+  </a>
+  <a href="{{ url_for('product_counter.free_inventory', reset_store=1) }}"
+     class="mf-tabbar__item {% if ep in ('product_counter.free_inventory', 'product_counter.free_inventory_summary') %}is-active{% endif %}">
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6v12M8 6v12M12 6v12M16 6v12M20 6v12"/></svg>
+    <span>Contar</span>
+  </a>
+  <a href="{{ url_for('product_counter.due', status='due') }}"
+     class="mf-tabbar__item {% if ep in ('product_counter.due', 'product_counter.history', 'product_counter.history_reports', 'product_counter.product_history_detail', 'product_counter.reports', 'product_counter.report_detail') %}is-active{% endif %}">
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 7v5l3 2"/></svg>
+    <span>Historial</span>
+  </a>
+</nav>
+{% endif %}
+
+{# Modal global ligero de Escáner de Código de Barras (Android Chrome BarcodeDetector) #}
+<div class="modal fade mf-sheet" id="mf-scanner-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <span class="fw-semibold small">Escanear código de barras</span>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <video id="mf-scanner-video" class="mf-scanner-video mb-2" playsinline muted></video>
+        <div id="mf-scanner-status" class="small mf-muted text-center">Apunta al código de barras del producto...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
   (() => {
-    document.querySelectorAll(".m-toast").forEach((t) => {
+    // 1) Auto-cerrar toasts
+    document.querySelectorAll(".mf-toast").forEach((t) => {
       setTimeout(() => {
         t.style.transition = "opacity .2s ease";
         t.style.opacity = "0";
         setTimeout(() => t.remove(), 220);
-      }, 5000);
+      }, 4200);
     });
 
-    const debounce = (fn, delay) => {
-      let timer;
-      return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), delay); };
+    // 2) Helper global de vibración táctil sutil
+    window.mfPulse = (ms = 12) => {
+      try { if (navigator.vibrate) navigator.vibrate(ms); } catch {}
     };
-    document.querySelectorAll("[data-pc-live-search]").forEach((input) => {
-      const form = input.closest("form");
-      if (!form || form.method.toLowerCase() !== "get") return;
-      let last = input.value;
-      const run = debounce(() => {
-        if (input.value === last) return;
-        last = input.value;
-        const page = form.querySelector('input[name="page"]');
-        if (page) page.remove();
-        form.submit();
-      }, 400);
-      input.addEventListener("input", run);
-      input.addEventListener("search", run);
+
+    // 3) Escáner por cámara (graceful si HTTP o sin soporte)
+    const modalEl = document.getElementById("mf-scanner-modal");
+    const videoEl = document.getElementById("mf-scanner-video");
+    const statusEl = document.getElementById("mf-scanner-status");
+    let stream = null;
+    let rafId = null;
+    let activeTarget = null;
+
+    const stopScanner = () => {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      if (stream) { stream.getTracks().forEach((tr) => tr.stop()); stream = null; }
+      if (videoEl) videoEl.srcObject = null;
+    };
+
+    modalEl?.addEventListener("hidden.bs.modal", stopScanner);
+
+    document.addEventListener("click", async (event) => {
+      const btn = event.target.closest("[data-mf-scan-target]");
+      if (!btn || !modalEl) return;
+      activeTarget = document.querySelector(btn.dataset.mfScanTarget);
+      const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+      modal.show();
+
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+        statusEl.textContent = "La cámara requiere acceso por HTTPS (o usa un lector Bluetooth/USB directo en el buscador).";
+        return;
+      }
+      if (!("BarcodeDetector" in window)) {
+        statusEl.textContent = "Este navegador no incluye lector nativo de cámara. Usa Chrome en Android o escribe el código.";
+        return;
+      }
+
+      statusEl.textContent = "Iniciando cámara...";
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+        videoEl.srcObject = stream;
+        await videoEl.play();
+        const detector = new BarcodeDetector({ formats: ["ean_13", "ean_8", "code_128", "code_39", "upc_a", "upc_e", "qr_code"] });
+        statusEl.textContent = "Enfoca el código de barras...";
+
+        const tick = async () => {
+          if (!stream) return;
+          try {
+            const codes = await detector.detect(videoEl);
+            if (codes.length && codes[0].rawValue) {
+              window.mfPulse(25);
+              if (activeTarget) {
+                activeTarget.value = codes[0].rawValue.trim();
+                activeTarget.dispatchEvent(new Event("input", { bubbles: true }));
+                activeTarget.dispatchEvent(new Event("search", { bubbles: true }));
+              }
+              modal.hide();
+              return;
+            }
+          } catch {}
+          rafId = requestAnimationFrame(tick);
+        };
+        rafId = requestAnimationFrame(tick);
+      } catch {
+        statusEl.textContent = "No se pudo abrir la cámara. Verifica el permiso de cámara.";
+      }
     });
   })();
 </script>

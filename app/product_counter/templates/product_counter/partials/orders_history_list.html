@@ -1,0 +1,43 @@
+<div class="mf-surface">
+  <div class="mf-surface__bar">
+    <span class="mf-mono">{{ orders_list|length }} orden(es)</span>
+    <span>{{ selected_period_name if selected_period_name else "Todos los períodos" }}</span>
+  </div>
+  <div class="mf-list">
+    {% for entry in orders_list %}
+      {% set o = entry.order %}
+      {% set pct = (entry.counted_items * 100 // entry.total_items) if entry.total_items else 0 %}
+      <a class="mf-row mf-row--tap" href="{{ url_for('product_counter.order_detail', order_id=o.id) }}">
+        <div class="mf-row__main">
+          <div class="mf-row__name">{{ o.name }}</div>
+          <div class="mf-row__meta">
+            <span class="mf-mono">{{ o.code }}</span>
+            {% if o.status == "PENDING" %}
+              <span class="mf-dot-tag">Pendiente</span>
+            {% elif o.status == "IN_PROGRESS" %}
+              <span class="mf-dot-tag mf-dot-tag--info">En curso</span>
+            {% elif o.status == "SUBMITTED" %}
+              <span class="mf-dot-tag mf-dot-tag--warn">Por revisar</span>
+            {% elif o.status == "COMPLETED" %}
+              <span class="mf-dot-tag mf-dot-tag--ok">Completada</span>
+            {% endif %}
+            {% if entry.open_conflicts %}
+              <span class="mf-dot-tag mf-dot-tag--danger">{{ entry.open_conflicts }} conf.</span>
+            {% endif %}
+          </div>
+          <div class="mf-row__meta">
+            <span>{% for s in stores %}{% if s.code == o.store_code %}{{ s.description }}{% endif %}{% endfor %}</span>
+            <span>&middot; {{ o.assigned_to }}</span>
+          </div>
+        </div>
+        <div class="text-end flex-shrink-0">
+          <span class="mf-pill-qty {% if pct == 100 and entry.total_items %}mf-pill-qty--done{% endif %}">
+            {{ entry.counted_items }}/{{ entry.total_items }}
+          </span>
+        </div>
+      </a>
+    {% else %}
+      <div class="mf-empty">Sin órdenes.</div>
+    {% endfor %}
+  </div>
+</div>

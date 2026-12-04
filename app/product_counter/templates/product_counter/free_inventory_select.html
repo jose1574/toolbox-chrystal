@@ -2,19 +2,18 @@
 {% block title %}Elegir depósito{% endblock %}
 
 {% block page_header %}
-  {% set narrow_top = true %}
+  {% set focus_mode = true %}
   {% include "product_counter/partials/page_header.html" %}
 {% endblock %}
 
 {% block content %}
-<div class="m-wrap--narrow">
-  <header class="m-head">
+<div class="mf-shell--focus">
+  <header class="mf-head">
     <div>
-      <h1 class="m-title">¿En qué depósito vas a contar?</h1>
-      <p class="m-sub">
+      <h1 class="mf-title">¿En qué depósito vas a contar?</h1>
+      <p class="mf-sub">
         {% if focus_product %}
-          {{ focus_product_obj.description if focus_product_obj else focus_product }}
-          (<span class="m-mono">{{ focus_product }}</span>)
+          {{ focus_product_obj.description if focus_product_obj else focus_product }} (<span class="mf-mono">{{ focus_product }}</span>)
         {% else %}
           Operador: {{ current_user.description or current_user.code }}
         {% endif %}
@@ -23,21 +22,24 @@
   </header>
 
   <form method="post" action="{{ url_for('product_counter.free_inventory_select_store') }}">
-    <div class="m-box">
+    <div class="mf-surface">
       {% for s in stores %}
-        <button type="submit" name="store_code" value="{{ s.code }}" class="m-row m-row--click">
-          <div class="m-row__main">
-            <div class="m-row__title">{{ s.description }}</div>
-            <div class="m-row__meta m-mono">{{ s.code }}</div>
+        <button type="submit" name="store_code" value="{{ s.code }}" class="mf-row mf-row--tap">
+          <div class="mf-row__main">
+            <div class="mf-row__name">{{ s.description }}</div>
+            <div class="mf-row__meta mf-mono">{{ s.code }}</div>
           </div>
-          <span class="m-faint">&rarr;</span>
+          <span class="mf-faint">&rarr;</span>
         </button>
       {% else %}
-        <div class="m-empty">Sin depósitos activos.</div>
+        <div class="mf-empty">No hay depósitos activos.</div>
       {% endfor %}
     </div>
   </form>
 </div>
 {% endblock %}
 
-{% block page_footer %}{% include "product_counter/partials/page_footer.html" %}{% endblock %}
+{% block page_footer %}
+  {% set hide_tabbar = true %}
+  {% include "product_counter/partials/page_footer.html" %}
+{% endblock %}

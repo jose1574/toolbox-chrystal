@@ -2,115 +2,117 @@
 {% block title %}{{ "Órdenes" if show_history else "Crear orden" }}{% endblock %}
 
 {% block page_header %}
-  {% set wizard_top = is_supervisor_page and not show_history %}
+  {% set focus_mode = is_supervisor_page and not show_history %}
   {% include "product_counter/partials/page_header.html" %}
 {% endblock %}
 
 {% block content %}
 {% if is_supervisor_page and not show_history %}
-{# ===== CREAR ORDEN: 6 MOMENTOS AISLADOS, CERO RUIDO ===== #}
-<div class="m-wrap--wizard" id="new-order">
-  <div class="m-wiz-top">
-    <div class="m-wiz-meta">
-      <span id="wiz-step-label">1 de 6 &middot; Depósito</span>
-      <span class="m-mono" id="wiz-step-pct">17%</span>
-    </div>
-    <div class="m-wiz-track">
-      <div class="m-wiz-track__fill" id="wiz-progress-bar" style="width: 17%"></div>
-    </div>
+{# ===== WIZARD DE 6 MOMENTOS (AUTO-AVANCE + ZONA DEL PULGAR) ===== #}
+<div class="mf-shell--focus" id="new-order">
+  <div class="mf-wiz-step-meta">
+    <span id="wiz-step-label">Paso 1 de 6 &middot; Depósito</span>
+    <span class="mf-mono" id="wiz-step-pct">17%</span>
+  </div>
+  <div class="mf-bar-thin">
+    <div class="mf-bar-thin__fill" id="wiz-progress-bar" style="width: 17%"></div>
   </div>
 
   <form method="post" action="{{ url_for('product_counter.order_create') }}" id="pc-order-wizard-form">
-    {# MOMENTO 1: Depósito #}
-    <section class="m-wiz-step" data-step="1">
-      <h1 class="m-wiz-title">Escoge el depósito</h1>
-      <p class="m-wiz-sub">Dónde se realizará este conteo.</p>
-      <div class="m-box">
+    {# MOMENTO 1: Escoger depósito (tocar y avanzar automático) #}
+    <section class="mf-wiz-step" data-step="1">
+      <h1 class="mf-title mb-1">Escoge el depósito</h1>
+      <p class="mf-sub mb-3">Toca el depósito donde se hará el conteo.</p>
+      <div class="mf-surface">
         {% for s in stores %}
-          <label class="m-option">
+          <label class="mf-choice-row">
             <input type="radio" name="store_code" value="{{ s.code }}"
                    data-label="{{ s.code }} — {{ s.description }}"
                    data-short="{{ s.description }}" class="visually-hidden" required>
             <div class="min-w-0">
-              <div class="m-row__title">{{ s.description }}</div>
-              <div class="m-row__meta m-mono">{{ s.code }}</div>
+              <div class="mf-row__name">{{ s.description }}</div>
+              <div class="mf-row__meta mf-mono">{{ s.code }}</div>
             </div>
-            <span class="m-check-dot" aria-hidden="true">
-              <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            <span class="mf-radio-ring" aria-hidden="true">
+              <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
             </span>
           </label>
         {% endfor %}
       </div>
     </section>
 
-    {# MOMENTO 2: Responsable (uno solo) #}
-    <section class="m-wiz-step" data-step="2" hidden>
-      <h1 class="m-wiz-title">Selecciona al responsable</h1>
-      <p class="m-wiz-sub">Persona principal al mando de esta orden.</p>
-      <input type="search" class="m-input mb-3" id="wiz-resp-search" placeholder="Filtrar usuario..." autocomplete="off">
-      <div class="m-box m-scroll" id="wiz-resp-list">
+    {# MOMENTO 2: Seleccionar al responsable (uno solo, auto-avance) #}
+    <section class="mf-wiz-step" data-step="2" hidden>
+      <h1 class="mf-title mb-1">Responsable</h1>
+      <p class="mf-sub mb-3">Toca a la persona principal a cargo.</p>
+      <input type="search" class="mf-input mb-2" id="wiz-resp-search" placeholder="Filtrar usuario..." autocomplete="off">
+      <div class="mf-surface" style="max-height: 58vh; overflow-y: auto;" id="wiz-resp-list">
         {% for u in assignable_users %}
-          <label class="m-option" data-search="{{ (u.code ~ ' ' ~ u.description)|lower }}">
+          <label class="mf-choice-row" data-search="{{ (u.code ~ ' ' ~ u.description)|lower }}">
             <input type="radio" name="assigned_to" value="{{ u.code }}"
                    data-label="{{ u.description or u.code }} ({{ u.code }})" class="visually-hidden" required>
             <div class="min-w-0">
-              <div class="m-row__title text-truncate">{{ u.description or u.code }}</div>
-              <div class="m-row__meta m-mono">{{ u.code }}</div>
+              <div class="mf-row__name">{{ u.description or u.code }}</div>
+              <div class="mf-row__meta mf-mono">{{ u.code }}</div>
             </div>
-            <span class="m-check-dot" aria-hidden="true">
-              <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            <span class="mf-radio-ring" aria-hidden="true">
+              <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
             </span>
           </label>
         {% endfor %}
       </div>
     </section>
 
-    {# MOMENTO 3: Colaboradores (opcional) #}
-    <section class="m-wiz-step" data-step="3" hidden>
-      <h1 class="m-wiz-title">Colaboradores</h1>
-      <p class="m-wiz-sub">Opcional. Omite este paso si trabajará solo.</p>
-      <input type="search" class="m-input mb-3" id="wiz-collab-search" placeholder="Filtrar acompañante..." autocomplete="off">
-      <div class="m-box m-scroll" id="wiz-collab-list">
+    {# MOMENTO 3: Seleccionar colaboradores (opcional) #}
+    <section class="mf-wiz-step" data-step="3" hidden>
+      <h1 class="mf-title mb-1">Colaboradores</h1>
+      <p class="mf-sub mb-3">Opcional. Si trabaja solo, toca Omitir abajo.</p>
+      <input type="search" class="mf-input mb-2" id="wiz-collab-search" placeholder="Filtrar acompañante..." autocomplete="off">
+      <div class="mf-surface" style="max-height: 55vh; overflow-y: auto;" id="wiz-collab-list">
         {% for u in assignable_users %}
-          <label class="m-option" data-user-code="{{ u.code }}"
+          <label class="mf-choice-row" data-user-code="{{ u.code }}"
                  data-search="{{ (u.code ~ ' ' ~ u.description)|lower }}">
             <input type="checkbox" name="collaborators" value="{{ u.code }}"
                    data-label="{{ u.description or u.code }} ({{ u.code }})" class="visually-hidden">
             <div class="min-w-0">
-              <div class="m-row__title text-truncate">{{ u.description or u.code }}</div>
-              <div class="m-row__meta m-mono">{{ u.code }}</div>
+              <div class="mf-row__name">{{ u.description or u.code }}</div>
+              <div class="mf-row__meta mf-mono">{{ u.code }}</div>
             </div>
-            <span class="m-check-dot" aria-hidden="true">
-              <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            <span class="mf-radio-ring" aria-hidden="true">
+              <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
             </span>
           </label>
         {% endfor %}
       </div>
     </section>
 
-    {# MOMENTO 4: Productos (live search + acumulativo + Seleccionar todo) #}
-    <section class="m-wiz-step" data-step="4" hidden>
-      <h1 class="m-wiz-title">Selecciona los productos</h1>
-      <p class="m-wiz-sub">Puedes cambiar de departamento sin perder lo ya marcado.</p>
+    {# MOMENTO 4: Productos (live search + carrito acumulativo + Seleccionar todo) #}
+    <section class="mf-wiz-step" data-step="4" hidden>
+      <h1 class="mf-title mb-1">Productos</h1>
+      <p class="mf-sub mb-2">Cambia de departamento y acumula sin perder selección.</p>
 
-      <div class="row g-2 mb-2">
-        <div class="col-12 col-sm-7">
-          <input class="m-input" id="order-product-search" type="search"
-                 autocomplete="off" placeholder="Buscar por nombre, código o referencia...">
+      <div class="d-flex flex-column gap-2 mb-2">
+        <div class="mf-search-box">
+          <svg class="mf-search-box__ico" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
+          <input class="mf-input" id="order-product-search" type="search" autocomplete="off"
+                 placeholder="Buscar nombre, código o referencia...">
+          <button type="button" class="mf-scan-btn" data-mf-scan-target="#order-product-search" aria-label="Escanear código">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7V5a1 1 0 011-1h2M20 7V5a1 1 0 00-1-1h-2M4 17v2a1 1 0 001 1h2M20 17v2a1 1 0 01-1 1h-2M7 8v8M11 8v8M15 8v8M17 8v8"/></svg>
+          </button>
         </div>
-        <div class="col-12 col-sm-5">
-          <select class="m-select" id="order-product-department" aria-label="Departamento">
-            <option value="">Todos los departamentos</option>
-            {% for d in departments %}<option value="{{ d.code }}">{{ d.description }}</option>{% endfor %}
-          </select>
-        </div>
+        <select class="mf-select" id="order-product-department" aria-label="Departamento">
+          <option value="">Todos los departamentos</option>
+          {% for d in departments %}<option value="{{ d.code }}">{{ d.description }}</option>{% endfor %}
+        </select>
       </div>
 
-      <div class="m-box">
-        <div class="m-box__bar">
-          <button type="button" class="m-btn m-btn--sm" id="order-product-select-all">Seleccionar todo</button>
-          <button type="button" class="m-btn m-btn--text m-btn--sm" data-bs-toggle="offcanvas" data-bs-target="#wiz-selected-drawer">
-            Seleccionados (<span class="m-mono" id="order-product-count">0</span>)
+      <div class="mf-surface">
+        <div class="mf-surface__bar">
+          <button type="button" class="mf-btn mf-btn--soft mf-btn--sm" id="order-product-select-all">
+            Seleccionar todo
+          </button>
+          <button type="button" class="mf-btn mf-btn--ghost mf-btn--sm" data-bs-toggle="modal" data-bs-target="#wiz-selected-sheet">
+            Carrito (<span class="mf-mono" id="order-product-count">0</span>)
           </button>
         </div>
         <div id="order-product-results">
@@ -121,146 +123,136 @@
     </section>
 
     {# MOMENTO 5: Nombre del inventario #}
-    <section class="m-wiz-step" data-step="5" hidden>
-      <h1 class="m-wiz-title">Nombre del inventario</h1>
-      <p class="m-wiz-sub">Identificador breve para esta orden.</p>
-      <input type="text" class="m-underline-input" id="o-name" name="name"
-             maxlength="120" required placeholder="Ej. Pasillo 1">
-      <div class="d-flex flex-wrap gap-2 mt-3" id="wiz-name-chips"></div>
+    <section class="mf-wiz-step" data-step="5" hidden>
+      <h1 class="mf-title mb-1">Nombre del inventario</h1>
+      <p class="mf-sub mb-3">Ej. Pasillo 1, Ferretería liviana...</p>
+      <input type="text" class="mf-underline mb-3" id="o-name" name="name" maxlength="120" required placeholder="Escribe un nombre...">
+      <div class="d-flex flex-wrap gap-2" id="wiz-name-chips"></div>
     </section>
 
     {# MOMENTO 6: Confirmar y generar #}
-    <section class="m-wiz-step" data-step="6" hidden>
-      <h1 class="m-wiz-title">Generar orden</h1>
-      <p class="m-wiz-sub">Revisa los datos antes de emitir.</p>
-      <div class="m-box">
-        <div class="m-row">
-          <div><div class="small m-faint">Depósito</div><div class="m-row__title" id="sum-store">—</div></div>
-          <button type="button" class="m-btn m-btn--text m-btn--sm" data-wiz-goto="1">Cambiar</button>
+    <section class="mf-wiz-step" data-step="6" hidden>
+      <h1 class="mf-title mb-1">Generar orden</h1>
+      <p class="mf-sub mb-3">Revisa antes de emitir la orden.</p>
+      <div class="mf-surface">
+        <div class="mf-row">
+          <div><div class="small mf-faint">Depósito</div><div class="mf-row__name" id="sum-store">—</div></div>
+          <button type="button" class="mf-btn mf-btn--ghost mf-btn--sm" data-wiz-goto="1">Cambiar</button>
         </div>
-        <div class="m-row">
-          <div><div class="small m-faint">Responsable</div><div class="m-row__title" id="sum-resp">—</div></div>
-          <button type="button" class="m-btn m-btn--text m-btn--sm" data-wiz-goto="2">Cambiar</button>
+        <div class="mf-row">
+          <div><div class="small mf-faint">Responsable</div><div class="mf-row__name" id="sum-resp">—</div></div>
+          <button type="button" class="mf-btn mf-btn--ghost mf-btn--sm" data-wiz-goto="2">Cambiar</button>
         </div>
-        <div class="m-row">
-          <div><div class="small m-faint">Colaboradores</div><div class="m-row__title" id="sum-collab">Sin colaboradores</div></div>
-          <button type="button" class="m-btn m-btn--text m-btn--sm" data-wiz-goto="3">Cambiar</button>
+        <div class="mf-row">
+          <div><div class="small mf-faint">Colaboradores</div><div class="mf-row__name" id="sum-collab">Sin colaboradores</div></div>
+          <button type="button" class="mf-btn mf-btn--ghost mf-btn--sm" data-wiz-goto="3">Cambiar</button>
         </div>
-        <div class="m-row">
-          <div><div class="small m-faint">Productos</div><div class="m-row__title m-mono" id="sum-products">0</div></div>
-          <button type="button" class="m-btn m-btn--text m-btn--sm" data-wiz-goto="4">Cambiar</button>
+        <div class="mf-row">
+          <div><div class="small mf-faint">Productos</div><div class="mf-row__name mf-mono" id="sum-products">0</div></div>
+          <button type="button" class="mf-btn mf-btn--ghost mf-btn--sm" data-wiz-goto="4">Cambiar</button>
         </div>
-        <div class="m-row">
-          <div><div class="small m-faint">Nombre</div><div class="m-row__title" id="sum-name">—</div></div>
-          <button type="button" class="m-btn m-btn--text m-btn--sm" data-wiz-goto="5">Cambiar</button>
+        <div class="mf-row">
+          <div><div class="small mf-faint">Nombre</div><div class="mf-row__name" id="sum-name">—</div></div>
+          <button type="button" class="mf-btn mf-btn--ghost mf-btn--sm" data-wiz-goto="5">Cambiar</button>
         </div>
       </div>
     </section>
 
-    <div class="m-wiz-foot">
-      <button type="button" class="m-btn m-btn--text" id="wiz-prev" hidden>&larr; Atrás</button>
-      <div class="ms-auto d-flex gap-2">
-        <button type="button" class="m-btn m-btn--primary" id="wiz-next" disabled>Siguiente</button>
-        <button type="submit" class="m-btn m-btn--primary" id="wiz-submit" hidden>Generar orden</button>
+    {# Barra inferior fija en la zona del pulgar #}
+    <div class="mf-action-dock">
+      <div class="mf-action-dock__inner">
+        <button type="button" class="mf-btn mf-btn--soft" id="wiz-prev" hidden>&larr; Atrás</button>
+        <button type="button" class="mf-btn mf-btn--primary flex-grow-1" id="wiz-next" disabled>Siguiente &rarr;</button>
+        <button type="submit" class="mf-btn mf-btn--primary flex-grow-1" id="wiz-submit" hidden>Generar orden</button>
       </div>
     </div>
   </form>
 </div>
 
-{# Drawer lateral limpio para revisar o quitar productos acumulados #}
-<div class="offcanvas offcanvas-end" tabindex="-1" id="wiz-selected-drawer" aria-labelledby="wiz-drawer-title">
-  <div class="offcanvas-header border-bottom">
-    <h2 class="offcanvas-title fs-6" id="wiz-drawer-title">Seleccionados</h2>
-    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
-  </div>
-  <div class="offcanvas-body p-0">
-    <div class="m-box__bar">
-      <span class="m-mono" id="order-product-count-drawer">0 ítems</span>
-      <button type="button" class="m-btn m-btn--danger m-btn--sm" id="order-product-clear">Vaciar</button>
+{# Bottom Sheet del carrito de seleccionados #}
+<div class="modal fade mf-sheet" id="wiz-selected-sheet" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <span class="fw-semibold">Seleccionados (<span class="mf-mono" id="order-product-count-sheet">0</span>)</span>
+        <button type="button" class="mf-btn mf-btn--danger mf-btn--sm ms-auto me-2" id="order-product-clear">Vaciar</button>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body p-0">
+        <ul class="mf-list" id="order-product-tray"></ul>
+      </div>
     </div>
-    <ul class="m-list" id="order-product-tray"></ul>
   </div>
 </div>
 
 {% else %}
-{# ===== SEGUIR ÓRDENES ===== #}
-<div class="m-wrap">
-  <header class="m-head">
+{# ===== SEGUIR ÓRDENES (HTMX LIVE SEARCH + BOTTOM SHEET FILTROS) ===== #}
+<div class="mf-shell">
+  <header class="mf-head">
     <div>
-      <h1 class="m-title">{{ "Seguir órdenes" if is_supervisor_page else "Mis órdenes" }}</h1>
-      <p class="m-sub">{{ orders_list|length }} orden(es) &middot; {{ selected_period_name if selected_period_name else "Todos los períodos" }}</p>
+      <h1 class="mf-title">{{ "Seguir órdenes" if is_supervisor_page else "Mis órdenes" }}</h1>
     </div>
     {% if is_supervisor_page %}
-      <a href="{{ url_for('product_counter.orders') }}" class="m-btn m-btn--primary">+ Nueva orden</a>
+      <a href="{{ url_for('product_counter.orders') }}" class="mf-btn mf-btn--primary mf-btn--sm">+ Nueva</a>
     {% endif %}
   </header>
 
-  <div class="m-filters">
-    <a class="m-filter {% if not status_filter %}is-active{% endif %}"
-       href="{{ url_for('product_counter.order_history', q=search, period_id=selected_period_id) }}">Todas</a>
-    {% for code, label in order_statuses.items() %}
-      <a class="m-filter {% if status_filter == code %}is-active{% endif %}"
-         href="{{ url_for('product_counter.order_history', status=code, q=search, period_id=selected_period_id) }}">{{ label }}</a>
-    {% endfor %}
-  </div>
+  {# El <form> va por fuera de .mf-searchbar (sticky, z-index 15): con el #}
+  {# sheet dentro, su z-index 1055 quedaba debajo del .modal-backdrop y #}
+  {# el fondo se comía los clics del selector de período. #}
+  <form id="oh-filter-form" method="get" action="{{ url_for('product_counter.order_history') }}">
+    <div class="mf-searchbar">
+      <input type="hidden" name="status" id="oh-status-input" value="{{ status_filter }}">
+      <div class="mf-search-row">
+        <div class="mf-search-box">
+          <svg class="mf-search-box__ico" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
+          <input type="search" class="mf-input" id="oh-q" name="q" value="{{ search }}"
+                 placeholder="Buscar orden..." autocomplete="off"
+                 hx-get="{{ url_for('product_counter.order_history', partial=1) }}"
+                 hx-trigger="input changed delay:240ms, search"
+                 hx-include="#oh-filter-form"
+                 hx-target="#orders-history-container" hx-swap="innerHTML">
+        </div>
+        <button type="button" class="mf-filter-trigger" data-bs-toggle="modal" data-bs-target="#oh-filter-sheet">
+          <span>Período</span>
+          {% if selected_period_id %}<span class="mf-filter-trigger__dot">1</span>{% endif %}
+        </button>
+      </div>
 
-  <form method="get" class="row g-2 mb-3">
-    {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
-    <div class="col-12 col-md-8">
-      <input type="search" class="m-input" name="q" value="{{ search }}"
-             placeholder="Buscar orden por nombre o código..." autocomplete="off" data-pc-live-search>
-    </div>
-    <div class="col-12 col-md-4">
-      <select class="m-select" name="period_id" aria-label="Período" onchange="this.form.submit()">
-        <option value="">Todos los períodos</option>
-        {% for p in periods %}
-          <option value="{{ p.id }}" {% if selected_period_id == p.id %}selected{% endif %}>{{ p.name }}</option>
+      <div class="mf-chips">
+        <a class="mf-chip {% if not status_filter %}is-active{% endif %}"
+           href="{{ url_for('product_counter.order_history', q=search, period_id=selected_period_id) }}">Todas</a>
+        {% for code, label in order_statuses.items() %}
+          <a class="mf-chip {% if status_filter == code %}is-active{% endif %}"
+             href="{{ url_for('product_counter.order_history', status=code, q=search, period_id=selected_period_id) }}">{{ label }}</a>
         {% endfor %}
-      </select>
+      </div>
     </div>
+
+      {# Bottom Sheet para seleccionar período #}
+      <div class="modal fade mf-sheet" id="oh-filter-sheet" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <span class="fw-semibold">Filtrar por período</span>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body d-flex flex-column gap-3">
+              <select class="mf-select" name="period_id" aria-label="Período">
+                <option value="">Todos los períodos</option>
+                {% for p in periods %}
+                  <option value="{{ p.id }}" {% if selected_period_id == p.id %}selected{% endif %}>{{ p.name }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="mf-btn mf-btn--primary mf-btn--lg w-100">Aplicar</button>
+            </div>
+          </div>
+        </div>
+      </div>
   </form>
 
-  <div class="m-box">
-    <div class="m-list">
-      {% for entry in orders_list %}
-        {% set o = entry.order %}
-        {% set pct = (entry.counted_items * 100 // entry.total_items) if entry.total_items else 0 %}
-        <a class="m-row m-row--click" href="{{ url_for('product_counter.order_detail', order_id=o.id) }}">
-          <div class="m-row__main">
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-              <span class="m-row__title text-truncate">{{ o.name }}</span>
-              <span class="m-mono m-faint small">{{ o.code }}</span>
-              {% if o.status == "PENDING" %}
-                <span class="m-status">Pendiente</span>
-              {% elif o.status == "IN_PROGRESS" %}
-                <span class="m-status m-status--info">En curso</span>
-              {% elif o.status == "SUBMITTED" %}
-                <span class="m-status m-status--warn">Por revisar</span>
-              {% elif o.status == "COMPLETED" %}
-                <span class="m-status m-status--ok">Completada</span>
-              {% endif %}
-              {% if entry.open_conflicts %}
-                <span class="m-status m-status--danger">{{ entry.open_conflicts }} conflicto</span>
-              {% endif %}
-            </div>
-            <div class="m-row__meta">
-              <span>{% for s in stores %}{% if s.code == o.store_code %}{{ s.description }}{% endif %}{% endfor %}</span>
-              <span>&middot; {{ o.assigned_to }}</span>
-              <span>&middot; {{ entry.period_name }}</span>
-            </div>
-          </div>
-          <div style="min-width: 92px; flex-shrink: 0;">
-            <div class="d-flex justify-content-between small m-mono m-faint mb-1">
-              <span>{{ entry.counted_items }}/{{ entry.total_items }}</span>
-              <span>{{ pct }}%</span>
-            </div>
-            <div class="m-progress"><div class="m-progress__bar" style="width: {{ pct }}%"></div></div>
-          </div>
-        </a>
-      {% else %}
-        <div class="m-empty">Sin órdenes.</div>
-      {% endfor %}
-    </div>
+  <div id="orders-history-container">
+    {% include "product_counter/partials/orders_history_list.html" %}
   </div>
 </div>
 {% endif %}
@@ -272,14 +264,15 @@
 
   const SEARCH_URL = {{ url_for('product_counter.order_product_search')|tojson }};
   const SEARCH_ALL_URL = {{ url_for('product_counter.order_product_search_all')|tojson }};
-  const TITLES = { 1: "Depósito", 2: "Responsable", 3: "Colaboradores", 4: "Productos", 5: "Nombre", 6: "Confirmar" };
+  const TITLES = { 1: "Depósito", 2: "Responsable", 3: "Colaboradores", 4: "Productos", 5: "Nombre", 6: "Generar" };
 
   let currentStep = 1;
   const selected = new Map();
   let searchTimer = null;
   let searchAbort = null;
+  let autoTimer = null;
 
-  const steps = [...form.querySelectorAll(".m-wiz-step")];
+  const steps = [...form.querySelectorAll(".mf-wiz-step")];
   const prevBtn = document.getElementById("wiz-prev");
   const nextBtn = document.getElementById("wiz-next");
   const submitBtn = document.getElementById("wiz-submit");
@@ -290,7 +283,7 @@
   const results = document.getElementById("order-product-results");
   const codesInput = document.getElementById("order-product-codes");
   const countEl = document.getElementById("order-product-count");
-  const countDrawer = document.getElementById("order-product-count-drawer");
+  const countSheet = document.getElementById("order-product-count-sheet");
   const trayEl = document.getElementById("order-product-tray");
   const searchInput = document.getElementById("order-product-search");
   const deptSelect = document.getElementById("order-product-department");
@@ -301,7 +294,7 @@
   const getChecked = (name) => form.querySelector(`input[name="${name}"]:checked`);
   const getCheckedAll = (name) => [...form.querySelectorAll(`input[name="${name}"]:checked`)];
 
-  // Nunca enviar la orden accidentalmente al presionar Enter en buscadores o pasos previos
+  // Bloquea Enter accidental en todo el formulario
   form.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") {
       e.preventDefault();
@@ -315,7 +308,6 @@
     });
   };
 
-  // Live search instantáneo
   const fetchProducts = async () => {
     if (searchAbort) searchAbort.abort();
     searchAbort = new AbortController();
@@ -329,9 +321,7 @@
         results.innerHTML = await resp.text();
         syncCheckboxes();
       }
-    } catch (err) {
-      if (err.name !== "AbortError") console.error(err);
-    }
+    } catch (err) { if (err.name !== "AbortError") console.error(err); }
   };
 
   searchInput?.addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(fetchProducts, 200); });
@@ -341,32 +331,32 @@
   const renderCart = () => {
     codesInput.value = [...selected.keys()].join("\n");
     if (countEl) countEl.textContent = String(selected.size);
-    if (countDrawer) countDrawer.textContent = `${selected.size} ítem(s)`;
+    if (countSheet) countSheet.textContent = String(selected.size);
 
     if (trayEl) {
       trayEl.replaceChildren();
       if (!selected.size) {
         const li = document.createElement("li");
-        li.className = "m-empty";
-        li.textContent = "Sin productos seleccionados.";
+        li.className = "mf-empty";
+        li.textContent = "Aún no has marcado productos.";
         trayEl.appendChild(li);
       } else {
         for (const [code, name] of selected) {
           const li = document.createElement("li");
-          li.className = "m-row py-2";
+          li.className = "mf-row";
           const info = document.createElement("div");
-          info.className = "m-row__main";
+          info.className = "mf-row__main";
           const t = document.createElement("div");
-          t.className = "m-row__title text-truncate";
+          t.className = "mf-row__name";
           t.textContent = name;
           const c = document.createElement("div");
-          c.className = "m-row__meta m-mono";
+          c.className = "mf-row__meta mf-mono";
           c.textContent = code;
           info.append(t, c);
 
           const rm = document.createElement("button");
           rm.type = "button";
-          rm.className = "m-btn m-btn--text m-btn--sm";
+          rm.className = "mf-icon-btn";
           rm.textContent = "×";
           rm.setAttribute("aria-label", `Quitar ${code}`);
           rm.addEventListener("click", () => { selected.delete(code); renderCart(); });
@@ -381,7 +371,7 @@
 
   const syncCollaborators = () => {
     const respCode = getChecked("assigned_to")?.value || "";
-    document.querySelectorAll("#wiz-collab-list .m-option").forEach((row) => {
+    document.querySelectorAll("#wiz-collab-list .mf-choice-row").forEach((row) => {
       const isResp = row.dataset.userCode === respCode;
       row.hidden = isResp;
       if (isResp) { const cb = row.querySelector("input"); if (cb) cb.checked = false; }
@@ -392,12 +382,12 @@
     if (!nameChips) return;
     const storeShort = getChecked("store_code")?.dataset.short || "";
     const deptText = deptSelect?.selectedOptions?.[0]?.value ? deptSelect.selectedOptions[0].textContent.trim() : "";
-    const items = [deptText ? `Conteo ${deptText}` : null, storeShort ? `Inventario ${storeShort}` : null, "Pasillo 1"].filter(Boolean);
+    const list = [deptText ? `Conteo ${deptText}` : null, storeShort ? `Inventario ${storeShort}` : null, "Pasillo 1"].filter(Boolean);
     nameChips.replaceChildren();
-    items.forEach((txt) => {
+    list.forEach((txt) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "m-btn m-btn--sm";
+      b.className = "mf-chip";
       b.textContent = txt;
       b.addEventListener("click", () => { nameInput.value = txt; updateNav(); nameInput.focus(); });
       nameChips.appendChild(b);
@@ -432,23 +422,24 @@
 
     if (currentStep === 3) {
       const n = getCheckedAll("collaborators").length;
-      nextBtn.textContent = n ? `Continuar (${n})` : "Omitir";
+      nextBtn.textContent = n ? `Continuar (${n}) →` : "Omitir →";
     } else if (currentStep === 4 && selected.size) {
-      nextBtn.textContent = `Continuar (${selected.size})`;
+      nextBtn.textContent = `Continuar (${selected.size}) →`;
     } else {
-      nextBtn.textContent = "Siguiente";
+      nextBtn.textContent = "Siguiente →";
     }
   };
 
   const goTo = (s) => {
+    clearTimeout(autoTimer);
     currentStep = Math.min(Math.max(s, 1), 6);
     steps.forEach((sec) => { sec.hidden = Number(sec.dataset.step) !== currentStep; });
     const pct = Math.round((currentStep / 6) * 100);
-    stepLabel.textContent = `${currentStep} de 6 · ${TITLES[currentStep]}`;
+    stepLabel.textContent = `Paso ${currentStep} de 6 · ${TITLES[currentStep]}`;
     stepPct.textContent = `${pct}%`;
     progressBar.style.width = `${pct}%`;
     if (currentStep === 3) syncCollaborators();
-    if (currentStep === 5) { renderSuggestions(); nameInput.focus(); }
+    if (currentStep === 5) { renderSuggestions(); setTimeout(() => nameInput.focus(), 60); }
     if (currentStep === 6) updateSummary();
     updateNav();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -459,7 +450,7 @@
     const list = document.getElementById(listId);
     inp?.addEventListener("input", () => {
       const q = inp.value.trim().toLowerCase();
-      list.querySelectorAll(".m-option").forEach((r) => {
+      list.querySelectorAll(".mf-choice-row").forEach((r) => {
         r.style.display = (!q || (r.dataset.search || "").includes(q)) ? "" : "none";
       });
     });
@@ -467,12 +458,27 @@
   wireFilter("wiz-resp-search", "wiz-resp-list");
   wireFilter("wiz-collab-search", "wiz-collab-list");
 
+  // Auto-avance en Momentos 1 (Depósito) y 2 (Responsable) para fluidez móvil
   form.addEventListener("change", (e) => {
-    if (e.target.matches('input[name="store_code"], input[name="assigned_to"], input[name="collaborators"]')) {
+    if (e.target.matches('input[name="store_code"]')) {
+      window.mfPulse?.(10);
+      updateNav();
+      if (currentStep === 1) autoTimer = setTimeout(() => goTo(2), 180);
+      return;
+    }
+    if (e.target.matches('input[name="assigned_to"]')) {
+      window.mfPulse?.(10);
+      updateNav();
+      if (currentStep === 2) autoTimer = setTimeout(() => goTo(3), 180);
+      return;
+    }
+    if (e.target.matches('input[name="collaborators"]')) {
+      window.mfPulse?.(8);
       updateNav();
       return;
     }
     if (e.target.matches(".order-product-option")) {
+      window.mfPulse?.(8);
       if (e.target.checked) selected.set(e.target.value, e.target.dataset.name || e.target.value);
       else selected.delete(e.target.value);
       renderCart();
@@ -491,6 +497,7 @@
       if (resp.ok) {
         const data = await resp.json();
         (data.items || []).forEach((it) => selected.set(it.code, it.name));
+        window.mfPulse?.(18);
         renderCart();
       }
     } finally { selectAllBtn.disabled = false; selectAllBtn.textContent = orig; }
@@ -508,4 +515,7 @@
 </script>
 {% endblock %}
 
-{% block page_footer %}{% include "product_counter/partials/page_footer.html" %}{% endblock %}
+{% block page_footer %}
+  {% set hide_tabbar = is_supervisor_page and not show_history %}
+  {% include "product_counter/partials/page_footer.html" %}
+{% endblock %}

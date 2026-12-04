@@ -120,9 +120,11 @@ esas operaciones. El módulo no las cancela por su cuenta.
 
 ## Comportamiento de los listados
 
-Todos los listados del módulo aplican la búsqueda **mientras se escribe** y los
-filtros **al seleccionarlos**; no hay botones adicionales de buscar o filtrar.
-Los listados largos se paginan al pie de la caja.
+Todos los listados del módulo aplican la búsqueda **mientras se escribe**. Los
+filtros secundarios (período, depósito, usuario, departamento) se abren desde el
+botón **Filtros** en un bottom sheet y se confirman con **Aplicar**; los filtros
+por estado cambian al tocar su chip. Los listados largos se paginan al pie de
+la caja.
 
 El botón **Contar ya** abre directamente el conteo de ese producto. Si todavía
 no se eligió depósito, primero lo solicita y luego abre el producto. Al guardar
@@ -197,107 +199,120 @@ Al cerrar:
 | Historial y estado · *Reportes* | Archivo de reportes emitidos. |
 | Configuración | Perfiles supervisores y frecuencias de reconteo. |
 
-## Diseño del módulo (Pure Minimal)
+## Diseño del módulo (sistema `mf-*`)
 
 Todas las pantallas del módulo comparten un solo sistema visual, definido en
 `app/product_counter/static/css/counter.css` con alcance estricto en
 `.pc-module-page` (la clase que `base.html` pone en el `<body>` solo para este
-módulo). La idea es **monocromo silencioso**: divisores finos de 1 px, cero
-adornos redundantes, sin sombras pesadas ni cajas anidadas. El color se reserva
-estrictamente a estados semánticos (éxito, alerta, error).
+módulo). Los estilos usan el prefijo `mf-*` y sus variables `--mf-*`
+(`--mf-bg`, `--mf-surface`, `--mf-ink`, `--mf-line`, `--mf-primary`, más los
+tonos semánticos `--mf-ok`, `--mf-warn`, `--mf-danger`, `--mf-info`), que se
+redefinen en modo oscuro.
 
-Funciona en claro y en oscuro (Bootstrap 5.3) y en celular, tablet y escritorio.
-La tipografía es **Inter** para texto y **JetBrains Mono** para códigos y
-cantidades (`m-mono`), con cifras tabulares.
-
-Los estilos usan el prefijo `m-*`. Los colores salen de variables propias
-(`--m-bg`, `--m-surface`, `--m-ink`, `--m-line`, `--m-primary`, más los tonos
-semánticos) que se redefinen en modo oscuro.
+Funciona en claro y en oscuro (Bootstrap 5.3) y en celular, tablet y
+escritorio. La tipografía es **Inter** para texto y **JetBrains Mono** para
+códigos y cantidades (`mf-mono`), con cifras tabulares.
 
 ### Contenedores
 
-- `m-wrap` — ancho normal de las pantallas.
-- `m-wrap--narrow` — para vistas de un solo foco.
-- `m-wrap--wizard` — para el asistente de crear orden.
+- `mf-shell` — ancho normal de las pantallas.
+- `mf-shell--focus` — vista de un solo foco (asistente de crear orden).
 
 ### Barra superior y avisos
 
-No hay barra de ruta (breadcrumbs) en ninguna pantalla. La barra `m-top`
-muestra:
+No hay barra de ruta (breadcrumbs) en ninguna pantalla. La barra `mf-topbar`
+muestra un enlace **"← …"** contextual (`mf-back`) que cambia según la
+pantalla: desde el detalle de una orden lleva a *Órdenes*, desde un reporte a
+*Reportes*, desde un conflicto a *Conflictos*, desde el detalle de un
+producto a *Historial*, desde el resumen a *Conteo libre* y en el resto a
+*Inicio*. A la derecha queda la placa de rol (`mf-role`); en el panel muestra
+el período.
 
-- Un enlace **"← …"** contextual (`m-back`) que cambia según la pantalla:
-  desde el detalle de una orden lleva a *Órdenes*, desde un reporte a
-  *Reportes*, desde un conflicto a *Conflictos*, desde el detalle de un
-  producto a *Historial*, desde el resumen a *Conteo libre* y en el resto a
-  *Inicio*.
-- La placa de rol (`m-role`) a la derecha. En el panel muestra el período.
+Los mensajes flash se dibujan como **avisos emergentes** (`mf-toasts` /
+`mf-toast`), con botón de cierre. No son alertas de Bootstrap.
 
-Los mensajes flash se dibujan como **avisos emergentes** (`m-toasts` /
-`m-toast`), con punto de color por tipo y botón de cierre. No son alertas de
-Bootstrap.
+### Barra inferior
+
+`mf-tabbar` fija en la zona del pulgar (celular y tablet) con accesos
+rápidos: *Inicio*, *Órdenes*, *Contar*, *Historial* y *Más*. En escritorio
+queda oculta.
 
 ### Cabecera de vista
 
-`m-head` con `m-title`, `m-sub` (período y contexto) y, a la derecha, las
-acciones en `m-actions`. En el panel, las opciones del supervisor van en un menú
-de tres puntos (`m-icon-btn`) con *Configuración*, *Editar período* y *Cerrar
+`mf-head` con `mf-title`, `mf-sub` (período y contexto) y, a la derecha, las
+acciones. En el panel, las opciones del supervisor van en un menú de tres
+puntos (`mf-icon-btn`) con *Configuración*, *Editar período* y *Cerrar
 período*.
 
 ### Panel
 
-- Cabecera con título y período.
-- Barra fina de avance (`m-thin-bar` / `m-thin-bar__fill`).
-- Cuadrícula de tarjetas (`m-grid`, con `m-grid--3` en el panel del supervisor):
-  icono, contador de pendientes (`m-card__count`, coloreado según estado),
-  título y descripción. Acciones del supervisor: *Crear orden*, *Conteo libre*,
-  *Seguir órdenes*, *Resolver conflictos*, *Aprobar reportes*, *Historial y
-  estado*. Acciones del contador: *Mis órdenes*, *Conteo libre*, *Mis reportes*,
-  *Historial y estado*.
-- El historial de cambios del período queda plegado en `m-fold`.
+- Cabecera con título y período, y barra fina de avance (`mf-bar-thin` /
+  `mf-bar-thin__fill`).
+- Cuadrícula de tarjetas (`mf-panel-grid`, con `mf-panel-grid--3` en el panel
+  del supervisor): título (`mf-tile__title`), descripción (`mf-tile__desc`) e
+  insignia de pendientes (`mf-tile__badge`, coloreada según estado); la
+  tarjeta principal usa `mf-tile--lead`. Acciones del supervisor: *Crear
+  orden*, *Conteo libre*, *Seguir órdenes*, *Resolver conflictos*, *Aprobar
+  reportes*, *Historial y estado*. Acciones del contador: *Mis órdenes*,
+  *Conteo libre*, *Mis reportes*, *Historial y estado*.
+- El resumen del período (reportes pendientes y últimos cambios) vive en una
+  caja `mf-surface`.
 
 ### Pestañas, filtros y métricas
 
-- **Pestañas** (`m-tabs` / `m-tab`, con `is-active`) para moverse entre las tres
-  vistas de *Historial y estado*.
-- **Filtros por chips** (`m-filters` / `m-filter`, con `m-filter__n` para el
-  conteo) en lugar de tarjetas de estadísticas o menús desplegables. El chip
-  activo se resalta.
-- **Métricas** en una línea (`m-metrics`), solo números y etiquetas.
+- **Pestañas** (`mf-tabs` / `mf-tab`, con `is-active`) para moverse entre las
+  tres vistas de *Historial y estado*.
+- **Buscador pegajoso** (`mf-searchbar`): caja de búsqueda con botón de
+  escáner (`mf-scan-btn`) y gatillo **Filtros** (`mf-filter-trigger`) que
+  abre un bottom sheet con los filtros secundarios. El gatillo muestra un
+  punto con el número de filtros activos (`mf-filter-trigger__dot`).
+- **Filtros por chips** (`mf-chips` / `mf-chip`, con `mf-chip__n` para el
+  conteo). El chip activo se resalta con `is-active`.
+- **Métricas** en una línea (`mf-metrics`), solo números y etiquetas.
+
+Nota técnica: el `<form>` de filtros envuelve la barra y el bottom sheet.
+La barra es `sticky` con `z-index: 15` y, si el sheet quedara dentro, su
+`z-index: 1055` quedaría contenido en ese contexto de apilamiento mientras el
+fondo `.modal-backdrop` (1050, en el `body`) se dibujaría encima y se comería
+todos los clics del panel. Con el form por fuera, el sheet escapa al contexto
+raíz y recibe los clics correctamente.
 
 ### Listas, tablas y estados
 
-- Filas compactas (`m-row`, `m-row__main`, `m-row__title`, `m-row__meta`) dentro
-  de una caja (`m-box`, con `m-box__bar` y `m-box__foot` para paginación).
-- Estados con punto de color (`m-status` + `m-status--ok/--warn/--danger/
-  --info`).
-- Tablas (`m-table`) para los detalles por producto.
-- Estados vacíos en `m-empty`.
-- Texto secundario: `m-muted`, `m-faint`; colores semánticos `m-ok`, `m-warn`,
-  `m-danger`, `m-info`.
+- Filas compactas (`mf-row`, con `mf-row__main`, `mf-row__name`,
+  `mf-row__meta` y `mf-row--tap` para filas navegables) dentro de una caja
+  (`mf-surface`, con `mf-list` y paginación al pie).
+- Estados con punto de color (`mf-dot-tag` + `--ok` / `--warn` / `--danger` /
+  `--info`).
+- Tablas (`mf-table`) para los detalles por producto.
+- Estados vacíos en `mf-empty`.
+- Texto secundario: `mf-muted`, `mf-faint`, `mf-note`; colores semánticos
+  `mf-ok`, `mf-warn`, `mf-danger`, `mf-info`.
 
 ### Controles
 
-- Botones `m-btn` (variantes `--primary`, `--text`, `--danger`, tamaños
-  `--sm`/`--lg`) e `m-icon-btn` para iconos.
-- Campos `m-input`, `m-select` y `m-underline-input` (el del nombre del
+- Botones `mf-btn` (variantes `--primary`, `--soft`, `--ghost`, `--danger`,
+  tamaños `--sm`/`--lg`) e `mf-icon-btn` para iconos.
+- Campos `mf-input`, `mf-select` y `mf-underline` (el del nombre del
   inventario, con subrayado).
-- Opciones seleccionables `m-option` con punto `m-check-dot` (depósito,
-  responsable, colaboradores).
+- Opciones seleccionables con radio personalizado (`mf-choice-row` con
+  `mf-radio-ring`: depósito, responsable, colaboradores).
 - Botones y campos táctiles, sin desbordes horizontales en celular.
 
 ### Conteo de productos
 
-- El detalle de un producto se abre en una **hoja inferior** (`m-sheet`) que en
-  celular queda pegada al borde inferior.
-- Incluye una pantalla de lectura (`m-pad__input`), el teclado numérico
-  (`m-pad__btn`) y los multiplicadores (`m-mult` / `m-mult__btn`): `×1`, `×12`,
-  `×50` y `= Sistema`.
-- Al guardar, la hoja se cierra sola para dejar la lista disponible y continuar
-  con el siguiente producto.
+- El detalle de un producto se abre en una **hoja inferior** (`mf-sheet`) que
+  en celular queda pegada al borde inferior.
+- Incluye la pantalla de lectura (`mf-pad__input`), los botones `−` y `+`
+  (`mf-pad__btn`), los atajos rápidos (`mf-add-chips` / `mf-add-chip`):
+  `+1`, `+6`, `+12`, `+24` y `=Sist`, más la fila de conteo por lote
+  (`mf-tally-row`) y la telemetría del producto (`mf-telemetry`).
+- Al guardar, la hoja se cierra sola para dejar la lista disponible y
+  continuar con el siguiente producto.
 
 ## Historial y estado
 
-Es la pantalla agrupa tres vistas con pestañas:
+Esta pantalla agrupa tres vistas con pestañas:
 
 | Pestaña | Qué muestra |
 |---|---|
@@ -315,27 +330,22 @@ El botón **Contar ya** abre el conteo de ese producto.
 
 ### Conteos
 
-Muestra **solo lo que ya se contó**, no el catálogo completo. Cada fila es el
-último conteo de un usuario sobre un producto, **del más reciente al más
-viejo**, con:
+Muestra el **catálogo** del período y depósito seleccionados con el estado de
+conteo de cada producto, una fila por producto:
 
+- Estado **Contado** o **Pendiente** (`mf-dot-tag`) con la fecha del último
+  conteo.
 - Producto, código y departamento.
-- Fecha y hora del conteo.
-- Cantidad contada y su unidad.
-- La diferencia contra Chyrstal, con la operación resultante: `+ carga`,
-  `− descarga` o `Exacto`.
 
-Filtros: período, depósito, usuario, departamento, búsqueda por texto y
-**operación** (*Toda operación*, *Sobrantes (carga)*, *Faltantes (descarga)*,
-*Sin diferencia*).
+Arriba, métricas con *contados*, *pendientes* y *total*, y chips de filtro
+**Todos** / **Contados** / **Pendientes**.
 
-Al abrir, muestra el historial **del usuario en sesión**. El desplegable de
-usuario permite ver a otra persona o "Todos los usuarios"; en ese modo cada fila
-además indica **quién contó**. Las métricas de arriba resumen el conjunto
-filtrado: *conteos · productos · sobrantes · faltantes · sin diferencia*.
+Filtros: período, depósito, usuario, departamento y búsqueda por texto. Al
+abrir, el filtro de usuario es **el usuario en sesión**; el desplegable
+permite ver a otra persona o "Todos los usuarios".
 
-Si el usuario no tiene conteos, se explica que lo que falta está en la pestaña
-**Por contar**.
+Al tocar una fila se abre el detalle del producto con todos sus conteos del
+período (fecha, usuario, cantidad y diferencia contra Chrystal).
 
 ### Reportes
 
@@ -345,10 +355,12 @@ descarga del PDF.
 ## Crear orden: asistente de 6 momentos
 
 La pantalla **Crear orden** (solo supervisor) es un asistente de 6 pasos, un
-momento a la vez, con barra de progreso (`m-wiz-track`) y navegación inferior
-(`m-wiz-foot`):
+momento a la vez, con meta de paso (`mf-wiz-step-meta`: "Paso 1 de 6 · …" y
+porcentaje) y barra de progreso (`mf-bar-thin` / `mf-bar-thin__fill`). Cada
+paso es una sección `mf-wiz-step` con auto-avance y las acciones viven en un
+dock inferior (`mf-action-dock`) en la zona del pulgar:
 
-1. **Escoge el depósito** — opciones `m-option` con punto de selección.
+1. **Escoge el depósito** — opciones `mf-choice-row` con `mf-radio-ring`.
 2. **Selecciona al responsable** — lista filtrable; un solo usuario.
 3. **Colaboradores** — opcional, lista filtrable; el responsable se oculta para
    no duplicarlo. El botón dice "Omitir" si no eliges a nadie.
@@ -356,7 +368,8 @@ momento a la vez, con barra de progreso (`m-wiz-track`) y navegación inferior
    acumulativo (panel lateral) y botón **Seleccionar todo**, que agrega todos
    los códigos que coinciden con el filtro, **sin el límite de 60** del listado
    visible.
-5. **Nombre del inventario** — campo con subrayado y sugerencias en chips.
+5. **Nombre del inventario** — campo con subrayado (`mf-underline`) y
+   sugerencias en chips.
 6. **Generar orden** — resumen con un botón "Cambiar" por dato que regresa al
    paso correspondiente.
 
@@ -439,7 +452,7 @@ esquema `public` del ERP.
 | `app/product_counter/routes.py` | Rutas y permisos de las pantallas. |
 | `app/product_counter/services/product_counter_service.py` | Reglas de conteo, períodos, conflictos, reportes y ajustes. |
 | `app/product_counter/templates/product_counter/` | Pantallas del módulo. |
-| `app/product_counter/static/css/counter.css` | Sistema visual del módulo (*Pure Minimal*, clases `m-*`). |
+| `app/product_counter/static/css/counter.css` | Sistema visual del módulo (prefijo `mf-*`). |
 | `app/models.py` | Modelos del módulo. |
 | `app/inventory/templates/index.html` | Panel mejorado de Operaciones de inventario. |
 
@@ -465,11 +478,15 @@ Se verificó:
 - "Contar ya" obliga a elegir depósito antes de mostrar existencias.
 - Sistema visual plano revisado en claro y oscuro, y en celular/tablet/escritorio
   sin desbordes.
-- **Historial de conteos** (pestaña *Conteos*): lista solo lo contado, no el
-  catálogo; orden de más reciente a más viejo; una fila por producto y usuario
-  con fecha, cantidad, diferencia y operación; abre con el usuario en sesión;
-  "Todos los usuarios" indica quién contó; los filtros de operación suman el
-  total; estado vacío explicativo.
+- **Historial de conteos** (pestaña *Conteos*): catálogo con estado
+  Contado/Pendiente y fecha del último conteo; métricas de contados,
+  pendientes y total; chips Todos/Contados/Pendientes; filtros por período,
+  depósito, usuario (por defecto el de sesión), departamento y búsqueda; el
+  detalle de cada producto se abre al tocar su fila.
+- **Filtros de los listados**: el bottom sheet recibe los clics por encima
+  del fondo (el `<form>` envuelve la barra para que el sheet escape de su
+  contexto de apilamiento); *Aplicar* navega con los parámetros en la URL y
+  el buscador HTMX mantiene todos los filtros.
 - Gestión de orden: cambiar nombre, agregar/quitar productos y colaboradores,
   todo restringido a supervisor.
 - Las 50 rutas del módulo responden 200 con supervisor (02) y contador (06);

@@ -1,39 +1,38 @@
-<li id="{{ row.row_id }}" {% if oob is defined and oob %}hx-swap-oob="outerHTML"{% endif %} class="m-row p-0">
+<li id="{{ row.row_id }}" {% if oob is defined and oob %}hx-swap-oob="outerHTML"{% endif %}
+    class="mf-row p-0"
+    data-od-status="{{ 'counted' if row.item.status == 'COUNTED' else 'pending' }}"
+    data-od-search="{{ (row.product.code ~ ' ' ~ row.product.description)|lower }}">
   <button type="button" data-order-product-code="{{ row.product.code }}"
-          class="m-row m-row--click border-0"
+          class="mf-row mf-row--tap border-0"
           data-bs-toggle="modal" data-bs-target="#pc-order-detail-modal"
           hx-get="{{ url_for('product_counter.order_product_detail', order_id=order.id, product_code=row.product.code) }}"
           hx-target="#pc-order-detail-body" hx-swap="innerHTML">
-    <div class="m-row__main">
-      <div class="m-row__title text-truncate">{{ row.product.description }}</div>
-      <div class="m-row__meta">
-        <span class="m-mono">{{ row.product.code }}</span>
+    <div class="mf-row__main">
+      <div class="mf-row__name">{{ row.product.description }}</div>
+      <div class="mf-row__meta">
+        <span class="mf-mono">{{ row.product.code }}</span>
         {% if row.unit_label %}<span>&middot; {{ row.unit_label }}</span>{% endif %}
         {% if row.open_conflict %}
-          <span class="m-status m-status--danger">Conflicto</span>
+          <span class="mf-dot-tag mf-dot-tag--danger">Conflicto</span>
         {% elif row.item.status == "COUNTED" %}
-          <span class="m-status m-status--ok">Contado</span>
+          <span class="mf-dot-tag mf-dot-tag--ok">Contado</span>
         {% endif %}
       </div>
     </div>
-    <div class="text-end flex-shrink-0">
+    <div class="flex-shrink-0 text-end">
       {% if row.my_count %}
-        <div class="m-mono fw-semibold">{{ "%.2f"|format(row.my_count.counted_qty) }}</div>
-        {% set diff = row.my_count.difference %}
-        <div class="m-mono small {% if diff > 0 %}m-ok{% elif diff < 0 %}m-danger{% else %}m-faint{% endif %}">
-          {{ "%+.2f"|format(diff) }}
-        </div>
+        <span class="mf-pill-qty mf-pill-qty--done">{{ "%.2f"|format(row.my_count.counted_qty) }}</span>
       {% else %}
-        <span class="small m-faint">Contar</span>
+        <span class="mf-pill-qty">Contar</span>
       {% endif %}
     </div>
   </button>
 
   {% if can_manage and not row.all_counts and order.status in ("PENDING", "IN_PROGRESS") %}
-    <form method="post" class="pe-3 m-0"
+    <form method="post" class="pe-2 m-0"
           action="{{ url_for('product_counter.order_remove_product', order_id=order.id, product_code=row.product.code) }}"
-          onsubmit="return confirm('¿Quitar {{ row.product.code }}?');">
-      <button type="submit" class="m-btn m-btn--text m-btn--sm" title="Quitar" aria-label="Quitar {{ row.product.code }}">&times;</button>
+          onsubmit="return confirm('¿Quitar {{ row.product.code }} de la orden?');">
+      <button type="submit" class="mf-icon-btn" style="width: 34px; height: 34px;" title="Quitar" aria-label="Quitar {{ row.product.code }}">&times;</button>
     </form>
   {% endif %}
 </li>

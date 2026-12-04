@@ -6,25 +6,19 @@
 {% endblock %}
 
 {% block content %}
-<div class="m-wrap">
-  <header class="m-head">
+<div class="mf-shell">
+  <header class="mf-head">
     <div>
-      <h1 class="m-title">
-        {% if is_supervisor_page %}Panel del supervisor{% else %}Contador de productos{% endif %}
-      </h1>
-      <p class="m-sub">
-        {{ period.name }}
-        &middot; {{ period.date_from.strftime("%d %b") }}–{{ period.date_to.strftime("%d %b %Y") }}
-        &middot; <span class="m-mono">{{ stats.percent }}%</span> completado
+      <h1 class="mf-title">{% if is_supervisor_page %}Panel del supervisor{% else %}Contador{% endif %}</h1>
+      <p class="mf-sub">
+        {{ period.name }} &middot; <span class="mf-mono">{{ stats.percent }}%</span> del período
       </p>
     </div>
 
     {% if is_supervisor_page %}
       <div class="dropdown">
-        <button type="button" class="m-icon-btn" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Opciones del módulo" title="Opciones">
-          <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/>
-          </svg>
+        <button type="button" class="mf-icon-btn" data-bs-toggle="dropdown" aria-label="Opciones">
+          <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
         </button>
         <ul class="dropdown-menu dropdown-menu-end">
           <li><a class="dropdown-item" href="{{ url_for('product_counter.settings') }}">Configuración</a></li>
@@ -38,140 +32,127 @@
     {% endif %}
   </header>
 
-  <div class="m-thin-bar" aria-hidden="true">
-    <div class="m-thin-bar__fill" style="width: {{ stats.percent }}%"></div>
+  <div class="mf-bar-thin" aria-hidden="true">
+    <div class="mf-bar-thin__fill" style="width: {{ stats.percent }}%"></div>
   </div>
 
-  {# Cuadrícula limpia y simétrica: sin tarjetas KPI redundantes arriba #}
-  <nav class="m-grid {{ 'm-grid--3' if is_supervisor_page else '' }}" aria-label="Acciones principales">
+  {# Cuadrícula móvil 2x3 (3x2 en tablet/PC) de accesos directos #}
+  <nav class="mf-panel-grid {{ 'mf-panel-grid--3' if is_supervisor_page else '' }}" aria-label="Acciones">
     {% if is_supervisor_page %}
-      <a href="{{ url_for('product_counter.orders') }}" class="m-card">
-        <div class="m-card__top">
-          <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+      <a href="{{ url_for('product_counter.orders') }}" class="mf-tile mf-tile--lead">
+        <div class="mf-tile__top">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
         </div>
         <div>
-          <span class="m-card__title">Crear orden</span>
-          <span class="m-card__desc">Asigna depósito, equipo y productos</span>
+          <span class="mf-tile__title">Crear orden</span>
+          <span class="mf-tile__desc">Asistente en 6 pasos</span>
         </div>
       </a>
 
-      <a href="{{ url_for('product_counter.free_inventory', reset_store=1) }}" class="m-card">
-        <div class="m-card__top">
-          <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7v10M8 7v10M12 7v10M16 7v10M20 7v10"/></svg>
+      <a href="{{ url_for('product_counter.free_inventory', reset_store=1) }}" class="mf-tile">
+        <div class="mf-tile__top">
+          <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6v12M8 6v12M12 6v12M16 6v12M20 6v12"/></svg>
         </div>
         <div>
-          <span class="m-card__title">Conteo libre</span>
-          <span class="m-card__desc">Elige depósito y cuenta directo</span>
+          <span class="mf-tile__title">Conteo libre</span>
+          <span class="mf-tile__desc">Elegir depósito y contar</span>
         </div>
       </a>
 
-      <a href="{{ url_for('product_counter.order_history') }}" class="m-card">
-        <div class="m-card__top">
-          <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5h6M9 12h6M9 16h4"/></svg>
-          {% if stats.active_orders %}<span class="m-card__count">{{ stats.active_orders }}</span>{% endif %}
+      <a href="{{ url_for('product_counter.order_history') }}" class="mf-tile">
+        <div class="mf-tile__top">
+          <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5h6M9 12h6M9 16h4"/></svg>
+          {% if stats.active_orders %}<span class="mf-tile__badge">{{ stats.active_orders }}</span>{% endif %}
         </div>
         <div>
-          <span class="m-card__title">Seguir órdenes</span>
-          <span class="m-card__desc">Avances, edición e impresión</span>
+          <span class="mf-tile__title">Seguir órdenes</span>
+          <span class="mf-tile__desc">Avance e impresión</span>
         </div>
       </a>
 
-      <a href="{{ url_for('product_counter.conflicts') }}" class="m-card">
-        <div class="m-card__top">
-          <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 4.8L2.8 18a2 2 0 001.7 3h15a2 2 0 001.7-3L13.7 4.8a2 2 0 00-3.4 0z"/></svg>
-          {% if stats.open_conflicts %}<span class="m-card__count m-danger">{{ stats.open_conflicts }}</span>{% endif %}
+      <a href="{{ url_for('product_counter.conflicts') }}" class="mf-tile">
+        <div class="mf-tile__top">
+          <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 4.8L2.8 18a2 2 0 001.7 3h15a2 2 0 001.7-3L13.7 4.8a2 2 0 00-3.4 0z"/></svg>
+          {% if stats.open_conflicts %}<span class="mf-tile__badge mf-tile__badge--danger">{{ stats.open_conflicts }}</span>{% endif %}
         </div>
         <div>
-          <span class="m-card__title">Resolver conflictos</span>
-          <span class="m-card__desc">Conteos con diferencias</span>
+          <span class="mf-tile__title">Conflictos</span>
+          <span class="mf-tile__desc">Resolver diferencias</span>
         </div>
       </a>
 
-      <a href="{{ url_for('product_counter.reports') }}" class="m-card">
-        <div class="m-card__top">
-          <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-          {% if stats.pending_reports %}<span class="m-card__count m-warn">{{ stats.pending_reports }}</span>{% endif %}
+      <a href="{{ url_for('product_counter.reports') }}" class="mf-tile">
+        <div class="mf-tile__top">
+          <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+          {% if stats.pending_reports %}<span class="mf-tile__badge mf-tile__badge--warn">{{ stats.pending_reports }}</span>{% endif %}
         </div>
         <div>
-          <span class="m-card__title">Aprobar reportes</span>
-          <span class="m-card__desc">Revisar y aplicar en Chyrstal</span>
+          <span class="mf-tile__title">Aprobar reportes</span>
+          <span class="mf-tile__desc">Aplicar en Chyrstal</span>
         </div>
       </a>
 
-      <a href="{{ url_for('product_counter.due', status='due') }}" class="m-card">
-        <div class="m-card__top">
-          <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 7v5l3 2"/></svg>
-          {% if stats.due_products %}<span class="m-card__count">{{ stats.due_products }}</span>{% endif %}
+      <a href="{{ url_for('product_counter.due', status='due') }}" class="mf-tile">
+        <div class="mf-tile__top">
+          <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 7v5l3 2"/></svg>
+          {% if stats.due_products %}<span class="mf-tile__badge">{{ stats.due_products }}</span>{% endif %}
         </div>
         <div>
-          <span class="m-card__title">Historial y estado</span>
-          <span class="m-card__desc">Por contar, conteos y archivo</span>
+          <span class="mf-tile__title">Historial</span>
+          <span class="mf-tile__desc">Por contar y registros</span>
         </div>
       </a>
-
     {% else %}
-      <a href="{{ url_for('product_counter.order_history') }}" class="m-card">
-        <div class="m-card__top">
-          <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5h6M9 12h6M9 16h4"/></svg>
-          {% if stats.orders_assigned %}<span class="m-card__count">{{ stats.orders_assigned }}</span>{% endif %}
+      <a href="{{ url_for('product_counter.order_history') }}" class="mf-tile mf-tile--lead">
+        <div class="mf-tile__top">
+          <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5h6M9 12h6M9 16h4"/></svg>
+          {% if stats.orders_assigned %}<span class="mf-tile__badge">{{ stats.orders_assigned }}</span>{% endif %}
         </div>
         <div>
-          <span class="m-card__title">Mis órdenes</span>
-          <span class="m-card__desc">Asignaciones y colaboraciones</span>
+          <span class="mf-tile__title">Mis órdenes</span>
+          <span class="mf-tile__desc">Asignaciones activas</span>
         </div>
       </a>
 
-      <a href="{{ url_for('product_counter.free_inventory', reset_store=1) }}" class="m-card">
-        <div class="m-card__top">
-          <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7v10M8 7v10M12 7v10M16 7v10M20 7v10"/></svg>
+      <a href="{{ url_for('product_counter.free_inventory', reset_store=1) }}" class="mf-tile">
+        <div class="mf-tile__top">
+          <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6v12M8 6v12M12 6v12M16 6v12M20 6v12"/></svg>
         </div>
         <div>
-          <span class="m-card__title">Conteo libre</span>
-          <span class="m-card__desc">Elige depósito y cuenta directo</span>
+          <span class="mf-tile__title">Conteo libre</span>
+          <span class="mf-tile__desc">Elegir depósito y contar</span>
         </div>
       </a>
 
-      <a href="{{ url_for('product_counter.reports') }}" class="m-card">
-        <div class="m-card__top">
-          <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-          {% if stats.returned_reports %}<span class="m-card__count m-warn">{{ stats.returned_reports }}</span>{% endif %}
+      <a href="{{ url_for('product_counter.reports') }}" class="mf-tile">
+        <div class="mf-tile__top">
+          <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+          {% if stats.returned_reports %}<span class="mf-tile__badge mf-tile__badge--warn">{{ stats.returned_reports }}</span>{% endif %}
         </div>
         <div>
-          <span class="m-card__title">Mis reportes</span>
-          <span class="m-card__desc">Estado y PDF carta</span>
+          <span class="mf-tile__title">Mis reportes</span>
+          <span class="mf-tile__desc">Estado y PDF carta</span>
         </div>
       </a>
 
-      <a href="{{ url_for('product_counter.due', status='due') }}" class="m-card">
-        <div class="m-card__top">
-          <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 7v5l3 2"/></svg>
-          {% if stats.due_products %}<span class="m-card__count">{{ stats.due_products }}</span>{% endif %}
+      <a href="{{ url_for('product_counter.due', status='due') }}" class="mf-tile">
+        <div class="mf-tile__top">
+          <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 7v5l3 2"/></svg>
+          {% if stats.due_products %}<span class="mf-tile__badge">{{ stats.due_products }}</span>{% endif %}
         </div>
         <div>
-          <span class="m-card__title">Historial y estado</span>
-          <span class="m-card__desc">Por contar e historial</span>
+          <span class="mf-tile__title">Historial</span>
+          <span class="mf-tile__desc">Por contar y registros</span>
         </div>
       </a>
     {% endif %}
   </nav>
-
-  {% if is_supervisor_page and period_edit_history %}
-    <details class="m-fold">
-      <summary>Cambios del período ({{ period_edit_history|length }})</summary>
-      {% for edit in period_edit_history %}
-        <div class="d-flex flex-wrap justify-content-between gap-2 py-2 border-bottom small" style="border-color: var(--m-line) !important;">
-          <span>{{ edit.edited_by }} &middot; <span class="m-mono m-faint">{{ edit.edited_at.strftime("%d/%m/%Y %H:%M") }}</span></span>
-          <span class="m-muted">{{ edit.old_name }} &rarr; {{ edit.new_name }}</span>
-        </div>
-      {% endfor %}
-    </details>
-  {% endif %}
 </div>
 
-{# Modales de período #}
+{# Modales de período (Bottom Sheet en móvil) #}
 {% if is_supervisor_page %}
-<div class="modal fade" id="pc-edit-period" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
+<div class="modal fade mf-sheet" id="pc-edit-period" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
     <form class="modal-content" method="post" action="{{ url_for('product_counter.period_edit') }}">
       <div class="modal-header">
         <h2 class="modal-title fs-6">Editar período</h2>
@@ -179,52 +160,46 @@
       </div>
       <div class="modal-body d-flex flex-column gap-3">
         <div>
-          <label for="pc-period-name" class="small m-muted d-block mb-1">Nombre</label>
-          <input id="pc-period-name" name="name" type="text" class="m-input" maxlength="100" required value="{{ period.name }}">
+          <label for="pc-period-name" class="small mf-muted d-block mb-1">Nombre</label>
+          <input id="pc-period-name" name="name" type="text" class="mf-input" maxlength="100" required value="{{ period.name }}">
         </div>
         <div class="row g-2">
           <div class="col-6">
-            <label for="pc-period-from" class="small m-muted d-block mb-1">Desde</label>
-            <input id="pc-period-from" name="date_from" type="date" class="m-input" required value="{{ period.date_from.isoformat() }}">
+            <label for="pc-period-from" class="small mf-muted d-block mb-1">Desde</label>
+            <input id="pc-period-from" name="date_from" type="date" class="mf-input" required value="{{ period.date_from.isoformat() }}">
           </div>
           <div class="col-6">
-            <label for="pc-period-to" class="small m-muted d-block mb-1">Hasta</label>
-            <input id="pc-period-to" name="date_to" type="date" class="m-input" required value="{{ period.date_to.isoformat() }}">
+            <label for="pc-period-to" class="small mf-muted d-block mb-1">Hasta</label>
+            <input id="pc-period-to" name="date_to" type="date" class="mf-input" required value="{{ period.date_to.isoformat() }}">
           </div>
         </div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="m-btn m-btn--text" data-bs-dismiss="modal">Cancelar</button>
-        <button type="submit" class="m-btn m-btn--primary">Guardar</button>
+        <button type="submit" class="mf-btn mf-btn--primary mf-btn--lg w-100 mt-2">Guardar cambios</button>
       </div>
     </form>
   </div>
 </div>
 
-<div class="modal fade" id="pc-close-period" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+<div class="modal fade mf-sheet" id="pc-close-period" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
     <form class="modal-content" method="post" action="{{ url_for('product_counter.period_close') }}">
       <div class="modal-header">
         <h2 class="modal-title fs-6">Cerrar {{ period.name }}</h2>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
       <div class="modal-body">
-        <p class="small m-muted mb-3">Se cerrará <strong>{{ period.name }}</strong> y se abrirá <strong>{{ upcoming_period.name }}</strong>.</p>
-        <div class="m-box mb-3">
-          <div class="m-row py-2"><span class="small m-muted">Conteos</span><span class="m-mono">{{ period_summary.counts }}</span></div>
-          <div class="m-row py-2"><span class="small m-muted">Reportes pendientes</span><span class="m-mono {% if period_summary.pending_reports %}m-danger{% endif %}">{{ period_summary.pending_reports }}</span></div>
-          <div class="m-row py-2"><span class="small m-muted">Órdenes abiertas</span><span class="m-mono">{{ period_summary.open_orders }}</span></div>
-          <div class="m-row py-2"><span class="small m-muted">Conflictos abiertos</span><span class="m-mono">{{ period_summary.open_conflicts }}</span></div>
+        <p class="small mf-muted mb-3">Se cerrará <strong>{{ period.name }}</strong> y abrirá <strong>{{ upcoming_period.name }}</strong>.</p>
+        <div class="mf-surface mb-3">
+          <div class="mf-row py-2" style="min-height: 44px;"><span class="small mf-muted">Conteos</span><span class="mf-mono fw-semibold">{{ period_summary.counts }}</span></div>
+          <div class="mf-row py-2" style="min-height: 44px;"><span class="small mf-muted">Reportes por aprobar</span><span class="mf-mono fw-semibold {% if period_summary.pending_reports %}mf-danger{% endif %}">{{ period_summary.pending_reports }}</span></div>
+          <div class="mf-row py-2" style="min-height: 44px;"><span class="small mf-muted">Órdenes abiertas</span><span class="mf-mono fw-semibold">{{ period_summary.open_orders }}</span></div>
+          <div class="mf-row py-2" style="min-height: 44px;"><span class="small mf-muted">Conflictos abiertos</span><span class="mf-mono fw-semibold">{{ period_summary.open_conflicts }}</span></div>
         </div>
         {% if period_summary.pending_reports %}
-          <p class="small m-danger mb-0">Aprueba o devuelve los reportes pendientes antes de cerrar.</p>
-        {% else %}
-          <p class="small m-muted mb-0">Al cerrar, los conteos de este período quedarán en solo lectura.</p>
+          <p class="small mf-danger mb-3">Aprueba o devuelve los reportes pendientes antes de cerrar.</p>
         {% endif %}
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="m-btn m-btn--text" data-bs-dismiss="modal">Cancelar</button>
-        <button type="submit" class="m-btn m-btn--primary" {% if period_summary.pending_reports %}disabled{% endif %}>Cerrar período</button>
+        <button type="submit" class="mf-btn mf-btn--danger mf-btn--lg w-100" {% if period_summary.pending_reports %}disabled{% endif %}>
+          Cerrar período
+        </button>
       </div>
     </form>
   </div>

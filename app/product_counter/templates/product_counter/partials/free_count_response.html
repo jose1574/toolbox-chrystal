@@ -1,6 +1,8 @@
-{# Respuesta HTMX tras guardar/quitar conteo del inventario libre.
-   Actualiza el contenido del modal (innerHTML) y, vía swap OOB,
-   la fila del producto dentro de la lista. #}
 {% include "product_counter/partials/free_detail.html" %}
 {% set oob = true %}
 {% include "product_counter/partials/free_item.html" %}
+{% if draft_count is defined %}
+  <a href="{{ url_for('product_counter.free_inventory_summary') }}" id="pc-free-send-btn" hx-swap-oob="outerHTML" class="mf-btn mf-btn--primary">
+    Enviar reporte{% if draft_count %} (<span class="mf-mono">{{ draft_count }}</span>){% endif %}
+  </a>
+{% endif %}
