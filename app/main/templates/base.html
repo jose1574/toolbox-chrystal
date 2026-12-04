@@ -6,7 +6,7 @@
     <title>{% block title %}Toolbox{% endblock %}</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
-{% if request.blueprint == 'product_counter' %}
+{% if request.blueprint in ('product_counter', 'inventory') %}
 <link href="{{ url_for('product_counter.static', filename='css/counter.css') }}" rel="stylesheet">
 {% endif %}
     <script>

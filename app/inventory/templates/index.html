@@ -1,215 +1,391 @@
 {% extends "base.html" %}
-{% block title %}Inventario - Toolbox{% endblock %}
+{% block title %}Inventario — Toolbox{% endblock %}
+{% block body_class %}pc-module-page{% endblock %}
+
+{% block page_header %}
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="mf-toasts" aria-live="polite">
+        {% for category, message in messages %}
+          <div class="mf-toast" role="alert">
+            <span>{{ message }}</span>
+            <button type="button" class="mf-toast__x" onclick="this.closest('.mf-toast').remove()" aria-label="Cerrar">&times;</button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <div class="mf-topbar">
+    <a href="{{ url_for('main.index') }}" class="mf-back">&larr; Inicio</a>
+    <div class="mf-top-right">
+      <span class="mf-role">Inventario</span>
+    </div>
+  </div>
+{% endblock %}
 
 {% block content %}
 <style>
-  :root {
-    --inventory-panel-hero-radial: rgba(25, 135, 84, 0.14);
-    --inventory-panel-hero-start: rgba(255, 255, 255, 0.9);
-    --inventory-panel-hero-end: rgba(248, 249, 250, 0.96);
-    --inventory-panel-card-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, 0.05);
+  .inv-sec { margin-bottom: 1.35rem; }
+  .inv-sec__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.55rem;
+    padding: 0 0.15rem;
   }
-
-  [data-bs-theme="dark"] {
-    --inventory-panel-hero-radial: rgba(25, 135, 84, 0.26);
-    --inventory-panel-hero-start: rgba(19, 32, 27, 0.94);
-    --inventory-panel-hero-end: rgba(15, 24, 21, 0.98);
-    --inventory-panel-card-shadow: 0 0.6rem 1.5rem rgba(0, 0, 0, 0.38);
+  .inv-sec__title {
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--mf-ink-3);
+    margin: 0;
   }
-
-  .inventory-panel-hero {
-    background:
-      radial-gradient(circle at top right, var(--inventory-panel-hero-radial), transparent 36%),
-      linear-gradient(180deg, var(--inventory-panel-hero-start), var(--inventory-panel-hero-end));
+  .inv-sec__count {
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 0.72rem;
+    color: var(--mf-ink-3);
   }
-
-  .inventory-panel-card {
-    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
-  }
-
-  .inventory-panel-card:hover,
-  .inventory-panel-card:focus-within {
-    box-shadow: var(--inventory-panel-card-shadow);
-    transform: translateY(-2px);
-  }
-
-  .inventory-panel-icon {
+  .inv-clear-btn {
+    position: absolute;
+    right: 0.35rem;
+    top: 50%;
+    transform: translateY(-50%);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.1rem;
-    height: 2.1rem;
-    border-radius: .6rem;
-    background-color: var(--bs-body-bg);
-    border: 1px solid var(--bs-border-color);
-    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 0;
+    background: transparent;
+    color: var(--mf-ink-3);
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
   }
-
-  .inventory-panel-icon svg { width: 1.1rem; height: 1.1rem; }
-
-  .inventory-section-title {
-    font-size: .8rem;
-    font-weight: 700;
-    letter-spacing: .06em;
-    text-transform: uppercase;
+  .inv-clear-btn:hover { background: var(--mf-subtle); color: var(--mf-ink); }
+  .inv-clear-btn[hidden] { display: none; }
+  .inv-item.is-hidden,
+  .inv-sec.is-hidden { display: none; }
+  .mf-tile--lead .mf-tile__badge {
+    background: rgba(128, 128, 128, 0.25);
+    color: inherit;
   }
-
-  .inventory-module-item.is-hidden,
-  .inventory-section.is-hidden { display: none; }
-
-  .inventory-panel-card .card-title { font-size: .98rem; }
-  .inventory-panel-card .card-text { font-size: .85rem; }
 </style>
 
-{# ===== Iconos SVG reutilizables ===== #}
-{% set icon_order = "M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 7a1 1 0 011-1h2a1 1 0 110 2H8v1a1 1 0 11-2 0V9zm6 0a1 1 0 100 2h1v1a1 1 0 102 0V9a1 1 0 00-1-1h-2z" %}
-{% set icon_transfer = "M3 10a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm10.293-5.293a1 1 0 011.414 0l3 3a1 1 0 010 1.414l-3 3a1 1 0 01-1.414-1.414L14.586 11H7a1 1 0 110-2h7.586l-1.293-1.293a1 1 0 010-1.414z" %}
-{% set icon_check = "M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" %}
-{% set icon_list = "M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" %}
-{% set icon_gear = "M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.53 1.53 0 01-2.28.94c-1.35-.83-2.9.74-2.07 2.1.14.25.29.5.45.74.16.24.31.48.45.73.28.5.02 1.17-.58 1.45-.15.07-.3.15-.45.23-1.35.83-.74 2.9.87 2.9 1.56 0 1.56 2.6 0 2.98-.94.38-1.56.07-2.07-.94-.14-.25-.29-.5-.45-.74a4.3 4.3 0 00-.45-.73c-.28-.5-.02-1.17.58-1.45.15-.08.3-.16.45-.24 1.35-.83.74-2.9-.87-2.9zM10 13a3 3 0 100-6 3 3 0 000 6z" %}
-{% set icon_tag = "M4 6a2 2 0 012-2h8a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm4 2h4v2H8V8zm0 3h4v2H8v-2z" %}
-{% set icon_pin = "M5.05 3.636a7 7 0 119.9 9.9L10 18.485l-4.95-4.95a7 7 0 010-9.9zM10 9a2 2 0 100-4 2 2 0 000 4z" %}
-{% set icon_doc = "M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V7l-5-5H6zm5 1.5L14.5 7H11V3.5z" %}
-{% set icon_quiz = "M10 18a8 8 0 100-16 8 8 0 000 16zm0-14a1 1 0 011 1v.5a3.5 3.5 0 11-2 0V5a1 1 0 011-1zm0 5a1 1 0 011 1v4a1 1 0 11-2 0v-4a1 1 0 011-1z" %}
-
-{# ===== Secciones del panel ===== #}
+{# ===== Secciones y módulos (mismas rutas, diseño v4 Mobile-First) ===== #}
 {% set sections = [
   {
-    "title": "Órdenes de recolección",
-    "modules": [
-      {"title": "Orden de recolección", "desc": "Selecciona depósitos y productos para generar una orden de traslado en espera.", "url": url_for('inventory.auto_order_collection'), "color": "info", "icon": icon_order},
-      {"title": "Orden manual de recolección", "desc": "Agrega productos uno por uno y define cantidades antes de generar la orden.", "url": url_for('inventory.manual_order_collection'), "color": "primary", "icon": icon_order},
-      {"title": "Chequeo de orden de recolección", "desc": "Escanea productos, concilia cantidades y valida la orden de recolección.", "url": url_for('inventory.check_order'), "color": "success", "icon": icon_check},
-      {"title": "Bultos por orden", "desc": "Consulta el listado de bultos chequeados de una operación de traslado por correlativo.", "url": url_for('inventory.checked_order_packages'), "color": "secondary", "icon": icon_list}
-    ]
-  },
-  {
-    "title": "Traslados",
-    "modules": [
-      {"title": "Inicio de traslado", "desc": "Confirma la carga y registra el responsable que retira la mercancía.", "url": url_for('inventory.start_transfer_operation'), "color": "secondary", "icon": icon_transfer},
-      {"title": "Recepción de traslado", "desc": "Herramienta para contar físicamente productos de traslados.", "url": url_for('inventory.check_transfer_operation'), "color": "success", "icon": icon_check},
-      {"title": "Guía de traslados", "desc": "Aprende el procedimiento completo de traslado y exporta la guía a PDF.", "url": url_for('inventory.transfer_guide'), "color": "dark", "icon": icon_doc}
-    ]
-  },
-  {
+    "id": "conteo",
+    "label": "Conteo",
     "title": "Conteo de productos",
     "modules": [
-      {"title": "Contador de productos (nuevo)", "desc": "Períodos de conteo, órdenes, conflictos, reportes y cierre de inventario.", "url": url_for('product_counter.panel'), "color": "primary", "icon": icon_order, "badge": "Nuevo", "highlight": true},
-      {"title": "Contador de productos (clásico)", "desc": "Conteo tradicional por depósito con reporte en PDF.", "url": url_for('inventory.product_counter'), "color": "success", "icon": icon_order}
+      {
+        "title": "Contador de productos",
+        "desc": "Órdenes, conteo libre y reportes",
+        "url": url_for('product_counter.panel'),
+        "icon": "barcode",
+        "badge": "Nuevo",
+        "lead": true,
+        "keywords": "contador nuevo periodos ordenes conflictos reportes cierre inventario libre"
+      },
+      {
+        "title": "Contador clásico",
+        "desc": "Conteo tradicional en PDF",
+        "url": url_for('inventory.product_counter'),
+        "icon": "list-check",
+        "keywords": "contador clasico tradicional deposito reporte pdf"
+      }
     ]
   },
   {
+    "id": "recoleccion",
+    "label": "Recolección",
+    "title": "Órdenes de recolección",
+    "modules": [
+      {
+        "title": "Orden automática",
+        "desc": "Traslado sugerido por depósito",
+        "url": url_for('inventory.auto_order_collection'),
+        "icon": "layers",
+        "keywords": "orden de recoleccion automatica depositos traslado espera"
+      },
+      {
+        "title": "Orden manual",
+        "desc": "Agrega productos uno a uno",
+        "url": url_for('inventory.manual_order_collection'),
+        "icon": "plus-square",
+        "keywords": "orden manual de recoleccion cantidades carrito"
+      },
+      {
+        "title": "Chequeo de orden",
+        "desc": "Escanea y concilia cantidades",
+        "url": url_for('inventory.check_order'),
+        "icon": "check-circle",
+        "keywords": "chequeo orden recoleccion escanear conciliar validar"
+      },
+      {
+        "title": "Bultos por orden",
+        "desc": "Consulta bultos por correlativo",
+        "url": url_for('inventory.checked_order_packages'),
+        "icon": "box",
+        "keywords": "bultos paquetes orden chequeados correlativo"
+      }
+    ]
+  },
+  {
+    "id": "traslados",
+    "label": "Traslados",
+    "title": "Traslados",
+    "modules": [
+      {
+        "title": "Inicio de traslado",
+        "desc": "Confirma carga y responsable",
+        "url": url_for('inventory.start_transfer_operation'),
+        "icon": "arrow-right",
+        "keywords": "inicio traslado carga responsable retirar mercancia"
+      },
+      {
+        "title": "Recepción de traslado",
+        "desc": "Cuenta física al recibir",
+        "url": url_for('inventory.check_transfer_operation'),
+        "icon": "download",
+        "keywords": "recepcion traslado contar fisicamente recibir"
+      },
+      {
+        "title": "Guía de traslados",
+        "desc": "Procedimiento y PDF",
+        "url": url_for('inventory.transfer_guide'),
+        "icon": "doc",
+        "keywords": "guia traslados procedimiento manual exportar pdf"
+      }
+    ]
+  },
+  {
+    "id": "catalogo",
+    "label": "Catálogo",
     "title": "Catálogo y parámetros",
     "modules": [
-      {"title": "Listado de productos", "desc": "Consulta el catálogo completo con precios, impuestos y unidades.", "url": url_for('inventory.listado_productos'), "color": "info", "icon": icon_list},
-      {"title": "Parámetros de productos", "desc": "Edita existencias mínima y máxima y otros parámetros por depósito.", "url": url_for('inventory.product_params'), "color": "warning", "icon": icon_gear},
-      {"title": "Actualización de precios", "desc": "Regula el factor de ajuste para recalcular precios mínimos, mayor, oferta y máximo.", "url": url_for('inventory.product_price_update'), "color": "warning", "icon": icon_tag},
-      {"title": "Ubicación de productos", "desc": "Asigna y actualiza ubicaciones por depósito para agilizar la recolección.", "url": url_for('inventory.products_locations'), "color": "danger", "icon": icon_pin},
-      {"title": "Examen de recolección", "desc": "Pon a prueba el procedimiento de recolección con preguntas de práctica.", "url": url_for('inventory.collection_practice_exam'), "color": "info", "icon": icon_quiz}
+      {
+        "title": "Listado de productos",
+        "desc": "Precios, impuestos y unidades",
+        "url": url_for('inventory.listado_productos'),
+        "icon": "list",
+        "keywords": "listado catalogo productos precios impuestos unidades"
+      },
+      {
+        "title": "Parámetros",
+        "desc": "Mínimos y máximos por depósito",
+        "url": url_for('inventory.product_params'),
+        "icon": "sliders",
+        "keywords": "parametros existencias minima maxima deposito"
+      },
+      {
+        "title": "Actualizar precios",
+        "desc": "Factor y recalculo de tarifas",
+        "url": url_for('inventory.product_price_update'),
+        "icon": "tag",
+        "keywords": "actualizacion precios factor ajuste mayor oferta minimo maximo"
+      },
+      {
+        "title": "Ubicaciones",
+        "desc": "Asigna pasillo por depósito",
+        "url": url_for('inventory.products_locations'),
+        "icon": "pin",
+        "keywords": "ubicacion productos pasillo estante deposito"
+      },
+      {
+        "title": "Examen práctico",
+        "desc": "Repasa recolección con preguntas",
+        "url": url_for('inventory.collection_practice_exam'),
+        "icon": "help",
+        "keywords": "examen recoleccion practica preguntas prueba"
+      }
     ]
   }
 ] %}
 
-<div class="container-fluid py-4 px-3 px-lg-4">
-  {# ===== Encabezado ===== #}
-  <section class="mb-3">
-    <div class="card border border-secondary-subtle shadow-sm inventory-panel-hero">
-      <div class="card-body p-4 p-lg-5">
-        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-start gap-3">
-          <div class="flex-grow-1" style="min-width:0;">
-            <span class="badge text-bg-success-subtle text-success-emphasis border border-success-subtle mb-3">Inventario</span>
-            <h2 class="h3 fw-semibold text-body mb-1">Operaciones de inventario</h2>
-            <p class="text-body-secondary mb-0" style="max-width: 58rem;">
-              Accede a los flujos operativos de órdenes, traslados, conteos y
-              parámetros de inventario. Usa el buscador para encontrar un módulo rápido.
-            </p>
-          </div>
-          <div style="min-width: min(100%, 19rem);">
-            <label class="visually-hidden" for="inv-module-search">Buscar módulo</label>
-            <div class="input-group">
-              <input type="search" class="form-control" id="inv-module-search"
-                     placeholder="Buscar módulo..." autocomplete="off">
-              <button class="btn btn-outline-secondary" type="button"
-                      id="inv-search-clear" aria-label="Limpiar búsqueda">&times;</button>
-            </div>
-            <div class="small text-body-secondary mt-1" id="inv-search-status" role="status"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
+{% macro render_icon(name) -%}
+  {% if name == "barcode" %}
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6v12M8 6v12M12 6v12M16 6v12M20 6v12"/></svg>
+  {% elif name == "list-check" %}
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5h6M9 12l2 2 4-4"/></svg>
+  {% elif name == "layers" %}
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l9 4.5-9 4.5-9-4.5L12 3zm-9 9l9 4.5 9-4.5M3 16.5L12 21l9-4.5"/></svg>
+  {% elif name == "plus-square" %}
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path stroke-linecap="round" d="M12 8v8M8 12h8"/></svg>
+  {% elif name == "check-circle" %}
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>
+  {% elif name == "box" %}
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5L12 3 4 7.5m16 0v9L12 21l-8-4.5v-9m16 0L12 12m0 0L4 7.5m8 4.5V21"/></svg>
+  {% elif name == "arrow-right" %}
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" d="M5 12h14m-5-5l5 5-5 5"/></svg>
+  {% elif name == "download" %}
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 4v11m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
+  {% elif name == "doc" %}
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" d="M7 3h7l5 5v13a1 1 0 01-1 1H7a2 2 0 01-2-2V5a2 2 0 012-2zm7 0v5h5M9 13h6M9 17h4"/></svg>
+  {% elif name == "list" %}
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
+  {% elif name == "sliders" %}
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7h10m4 0h2M4 17h4m4 0h8M14 5v4M8 15v4"/></svg>
+  {% elif name == "tag" %}
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 13l-7 7-9-9V4h7l9 9z"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/></svg>
+  {% elif name == "pin" %}
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 21s-6.5-5.3-6.5-10.5a6.5 6.5 0 1113 0C18.5 15.7 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.2"/></svg>
+  {% else %}
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M9.5 9.5a2.5 2.5 0 114.2 1.8c-.8.7-1.7 1.2-1.7 2.4m0 3h.01"/></svg>
+  {% endif %}
+{%- endmacro %}
 
-  {# ===== Módulos agrupados ===== #}
+<div class="mf-shell">
+  <header class="mf-head">
+    <div>
+      <h1 class="mf-title">Inventario</h1>
+      <p class="mf-sub" id="inv-search-status" role="status">14 módulos operativos</p>
+    </div>
+  </header>
+
+  {# Buscador sticky + chips de categoría en 1 toque #}
+  <div class="mf-searchbar">
+    <div class="mf-search-box">
+      <svg class="mf-search-box__ico" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/>
+      </svg>
+      <input type="search" class="mf-input" id="inv-module-search"
+             placeholder="Buscar módulo..." aria-label="Buscar módulo" autocomplete="off">
+      <button type="button" class="inv-clear-btn" id="inv-search-clear" aria-label="Limpiar búsqueda" hidden>&times;</button>
+    </div>
+
+    <div class="mf-chips" role="tablist" aria-label="Categorías de inventario">
+      <button type="button" class="mf-chip is-active" data-inv-cat="all">Todos</button>
+      {% for section in sections %}
+        <button type="button" class="mf-chip" data-inv-cat="{{ section.id }}">
+          {{ section.label }} <span class="mf-chip__n">{{ section.modules|length }}</span>
+        </button>
+      {% endfor %}
+    </div>
+  </div>
+
+  {# Secciones con cuadrícula táctil 2xN en celular y 3xN en PC #}
   {% for section in sections %}
-    <section class="mb-4 inventory-section" data-section="{{ section.title }}">
-      <div class="d-flex align-items-center gap-2 mb-2">
-        <h3 class="inventory-section-title text-body-secondary mb-0">{{ section.title }}</h3>
-        <span class="badge text-bg-light border">{{ section.modules|length }}</span>
-        <div class="flex-grow-1" style="height:1px; background-color: var(--bs-border-color);"></div>
+    <section class="inv-sec" data-section="{{ section.id }}">
+      <div class="inv-sec__head">
+        <h2 class="inv-sec__title">{{ section.title }}</h2>
+        <span class="inv-sec__count">{{ section.modules|length }}</span>
       </div>
-      <div class="row g-3">
+      <div class="mf-panel-grid mf-panel-grid--3">
         {% for item in section.modules %}
-          <div class="col-12 col-md-6 col-xl-3 inventory-module-item"
-               data-search="{{ (item.title ~ ' ' ~ item.desc)|lower }}">
-            <div class="card h-100 border-{{ item.color }}-subtle bg-{{ item.color }}-subtle inventory-panel-card {% if item.highlight %}border-2{% endif %}">
-              <div class="card-body d-flex flex-column">
-                <div class="d-flex align-items-center gap-2 mb-2">
-                  <span class="inventory-panel-icon text-{{ item.color }}">
-                    <svg aria-hidden="true" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-                      <path fill-rule="evenodd" d="{{ item.icon }}" clip-rule="evenodd"></path>
-                    </svg>
-                  </span>
-                  <h5 class="card-title mb-0 flex-grow-1" style="min-width:0;">{{ item.title }}</h5>
-                  {% if item.badge %}
-                    <span class="badge text-bg-success flex-shrink-0">{{ item.badge }}</span>
-                  {% endif %}
-                </div>
-                <p class="card-text text-body-secondary flex-grow-1">{{ item.desc }}</p>
-                <a href="{{ item.url }}" class="btn btn-{{ item.color if item.color not in ['secondary', 'dark'] else 'outline-primary' }} btn-sm align-self-start">Abrir</a>
-              </div>
+          <a href="{{ item.url }}"
+             class="mf-tile inv-item {% if item.lead %}mf-tile--lead{% endif %}"
+             data-cat="{{ section.id }}"
+             data-search="{{ (item.title ~ ' ' ~ item.desc ~ ' ' ~ item.keywords ~ ' ' ~ section.title)|lower }}">
+            <div class="mf-tile__top">
+              {{ render_icon(item.icon) }}
+              {% if item.badge %}
+                <span class="mf-tile__badge">{{ item.badge }}</span>
+              {% endif %}
             </div>
-          </div>
+            <div>
+              <span class="mf-tile__title">{{ item.title }}</span>
+              <span class="mf-tile__desc">{{ item.desc }}</span>
+            </div>
+          </a>
         {% endfor %}
       </div>
     </section>
   {% endfor %}
 
-  <div class="alert alert-light border small text-body-secondary d-none" id="inv-empty" role="status">
-    No hay módulos que coincidan con la búsqueda.
+  <div class="mf-surface d-none" id="inv-empty" role="status">
+    <div class="mf-empty">No hay módulos que coincidan con tu búsqueda.</div>
   </div>
 </div>
 
+{# Barra inferior rápida en zona del pulgar (solo móvil/tablet) #}
+<nav class="mf-tabbar" aria-label="Accesos rápidos de inventario">
+  <a href="{{ url_for('product_counter.panel') }}" class="mf-tabbar__item is-active">
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6v12M8 6v12M12 6v12M16 6v12M20 6v12"/></svg>
+    <span>Contador</span>
+  </a>
+  <a href="{{ url_for('inventory.auto_order_collection') }}" class="mf-tabbar__item">
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l9 4.5-9 4.5-9-4.5L12 3zm-9 9l9 4.5 9-4.5M3 16.5L12 21l9-4.5"/></svg>
+    <span>Recolección</span>
+  </a>
+  <a href="{{ url_for('inventory.check_transfer_operation') }}" class="mf-tabbar__item">
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 4v11m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
+    <span>Traslados</span>
+  </a>
+  <a href="{{ url_for('inventory.listado_productos') }}" class="mf-tabbar__item">
+    <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
+    <span>Catálogo</span>
+  </a>
+</nav>
+
 <script>
 (() => {
+  // Auto-cerrar toasts
+  document.querySelectorAll(".mf-toast").forEach((t) => {
+    setTimeout(() => {
+      t.style.transition = "opacity .2s ease";
+      t.style.opacity = "0";
+      setTimeout(() => t.remove(), 220);
+    }, 4500);
+  });
+
   const input = document.getElementById("inv-module-search");
-  const clear = document.getElementById("inv-search-clear");
+  const clearBtn = document.getElementById("inv-search-clear");
   const status = document.getElementById("inv-search-status");
   const empty = document.getElementById("inv-empty");
+  const chips = [...document.querySelectorAll("[data-inv-cat]")];
+  const items = [...document.querySelectorAll(".inv-item")];
+  const sections = [...document.querySelectorAll(".inv-sec")];
   if (!input) return;
 
-  const items = [...document.querySelectorAll(".inventory-module-item")];
-  const sections = [...document.querySelectorAll(".inventory-section")];
   const total = items.length;
+  let activeCat = "all";
 
   const apply = () => {
     const term = (input.value || "").trim().toLowerCase();
+    if (clearBtn) clearBtn.hidden = term === "";
+
     let visible = 0;
     items.forEach((item) => {
-      const match = term === "" || (item.dataset.search || "").includes(term);
-      item.classList.toggle("is-hidden", !match);
-      if (match) visible++;
+      const matchCat = activeCat === "all" || item.dataset.cat === activeCat;
+      const matchText = term === "" || (item.dataset.search || "").includes(term);
+      const show = matchCat && matchText;
+      item.classList.toggle("is-hidden", !show);
+      if (show) visible++;
     });
-    sections.forEach((section) => {
-      const any = [...section.querySelectorAll(".inventory-module-item")]
-        .some((i) => !i.classList.contains("is-hidden"));
-      section.classList.toggle("is-hidden", !any);
+
+    sections.forEach((sec) => {
+      const hasVisible = [...sec.querySelectorAll(".inv-item")].some((el) => !el.classList.contains("is-hidden"));
+      sec.classList.toggle("is-hidden", !hasVisible);
     });
+
     empty.classList.toggle("d-none", visible > 0);
-    status.textContent = term === "" ? `${total} módulos disponibles` : `${visible} de ${total} módulos`;
+    status.textContent = (term === "" && activeCat === "all")
+      ? `${total} módulos operativos`
+      : `${visible} de ${total} módulos`;
   };
 
   input.addEventListener("input", apply);
-  clear?.addEventListener("click", () => { input.value = ""; apply(); input.focus(); });
+  input.addEventListener("search", apply);
+  clearBtn?.addEventListener("click", () => {
+    input.value = "";
+    apply();
+    input.focus();
+  });
+
+  chips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      activeCat = chip.dataset.invCat || "all";
+      chips.forEach((c) => c.classList.toggle("is-active", c === chip));
+      try { if (navigator.vibrate) navigator.vibrate(8); } catch {}
+      apply();
+    });
+  });
+
   apply();
 })();
 </script>
